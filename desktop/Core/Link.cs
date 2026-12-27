@@ -60,6 +60,7 @@ namespace ZeroEmbed {
         readonly SerialSettings serial;
         readonly IPEndPoint endpoint;
         volatile bool stopping, ready;
+        public volatile DiskRecording Recording;
         int queuedBytes, queuedWrites;
         public long Elapsed { get { return clock.ElapsedMilliseconds; } }
 
@@ -94,9 +95,13 @@ namespace ZeroEmbed {
             return true;
         }
         void Record(bool rx, byte[] data, object writeToken = null) {
+            // A modal dialog or a slow redraw must not delay the disk producer.
+            var packet = new Packet(Elapsed, rx, data);
+            var sink = Recording;
+            if (sink != null) sink.TryWrite(packet);
             if (Interlocked.Add(ref queuedBytes, data.Length + 128) > 4 * 1024 * 1024)
                 throw new IOException("接收队列已满，连接已停止，后续数据可能缺失。");
-            inbox.Enqueue(new LinkEvent(LinkKind.Data, null, new Packet(Elapsed, rx, data), writeToken));
+            inbox.Enqueue(new LinkEvent(LinkKind.Data, null, packet, writeToken));
         }
         void OpenTcp(TcpClient client) {
             IAsyncResult request = client.BeginConnect(endpoint.Address, endpoint.Port, null, null);

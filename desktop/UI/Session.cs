@@ -34,10 +34,11 @@ namespace ZeroEmbed {
             online = usable;
             source.Text = caption;
             source.ToolTip = caption;
-            source.SetResourceReference(TextBlock.ForegroundProperty, online ? "Accent" : "Muted");
-            sourceBadge.WithBg(online ? "Tint" : "Field");
+            source.SetResourceReference(TextBlock.ForegroundProperty, online ? "Success" : "Muted");
+            sourceBadge.WithBg(online ? "Online" : "Field");
             ((FrameworkElement)((StackPanel)sourceBadge.Child).Children[0]).Opacity = online ? 1 : .25;
             disconnect.IsEnabled = demo != null || connection != null;
+            recordButton.IsEnabled = online && !finishing;
             send.IsEnabled = cycle.IsEnabled = online;
             if (!online) { StopCycle(); StopReading(); }
         }
@@ -49,12 +50,14 @@ namespace ZeroEmbed {
             } else {
                 simulated.Stop();
                 demo = null;
+                EndRecording();
                 SetSource("未连接", false);
                 RefreshLive(true);
                 Notify("连接已断开，可继续查看或保存记录。");
             }
         }
         bool CanReplace() {
+            if (Recording) { Notify("请先停止录制，再切换设备。", true); return false; }
             if (!wasHardware || capture.Count == 0) return true;
             MessageBoxResult answer = MessageBox.Show(this,
                 "新会话将清空当前内存记录。先保存这次采集吗？", "ZeroEmbed", MessageBoxButton.YesNoCancel,
@@ -84,6 +87,8 @@ namespace ZeroEmbed {
             } else if (ev.Kind == LinkKind.Closed) {
                 connection.Dispose();
                 connection = null;
+                if (Recording && ev.Message != "已断开") linkError = ev.Message;
+                EndRecording();
                 SetSource("未连接", false);
                 Notify(ev.Message, ev.Message != "已断开");
             } else if (wasHardware) {
@@ -93,7 +98,11 @@ namespace ZeroEmbed {
             }
         }
         void UpdateStatus() {
-            totals.Text = string.Format("RX {0:N0} B     TX {1:N0} B     {2:N0} 条", rx, tx, capture.Count);
+            UpdateCounters();
+            if (feedback.IsActive && uptime.ElapsedMilliseconds >= hideFeedback) {
+                feedback.IsActive = false;
+                message.Opacity = 1;
+            }
             if (DateTime.UtcNow < noticeUntil) return;
             if (repeat != null) {
                 message.Text = "定时发送中，剩余 " + left + " 次，返回收发区可停止。";
@@ -137,6 +146,7 @@ namespace ZeroEmbed {
             }
             if (repeat != null && now >= nextSend) RepeatOnce();
             CheckReading(now);
+            CheckRecording();
             if (active == 1) TickReplay();
             if (dataChanged && now - lastDraw >= 60) {
                 RefreshLive(false);

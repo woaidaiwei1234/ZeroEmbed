@@ -9,6 +9,7 @@ using System.Windows.Shell;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Md = MaterialDesignThemes.Wpf;
 
 [assembly: AssemblyTitle("ZeroEmbed")]
 [assembly: AssemblyProduct("ZeroEmbed")]
@@ -41,7 +42,7 @@ namespace ZeroEmbed {
         static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book" };
         readonly Button[] tabs = new Button[Names.Length];
         readonly FrameworkElement[] pages = new FrameworkElement[Names.Length];
-        readonly Grid layout = U.Grid("*", "188 *");
+        readonly Grid layout = U.Grid("*", "196 *");
         readonly Border host = new Border();
         readonly TextBlock title = U.Text("", 21, "Ink", true);
         readonly TextBlock source = U.Text("未连接", 13, "Accent", true).Id("Source");
@@ -49,7 +50,9 @@ namespace ZeroEmbed {
         readonly TextBlock totals = U.Text("", 13, "Muted", false, true);
         readonly DispatcherTimer pulse = new DispatcherTimer(DispatcherPriority.Background);
         readonly Border sourceBadge;
-        readonly Button disconnect, themeButton;
+        readonly Button configure, disconnect, themeButton, recordButton;
+        readonly Md.Snackbar feedback;
+        long hideFeedback;
         readonly Border root;
         readonly StackPanel menu, brand;
         readonly TextBlock brandName, version;
@@ -79,49 +82,55 @@ namespace ZeroEmbed {
             Content = root;
             StateChanged += (s, e) => root.Padding = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
             var sidebar = U.Grid("68 a * a", "*");
-            layout.Put(U.Box(sidebar, "#102436", 0, 0, false));
-            var logo = U.Box(U.Icon("wave", "#0A3541", 22), "#65E2C5", 6, 9, false);
-            brandName = U.Text("ZeroEmbed", 19, "#F1F8FD", true);
+            layout.Put(U.Box(sidebar, "Rail", 0, 0, false));
+            var logo = U.Box(U.Icon("wave", "#FFFFFF", 25), "Action", 6, 12, false);
+            brandName = U.Text("ZeroEmbed", 20, "Ink", true);
             brand = sidebar.Put(U.Line(logo, brandName.Space(10)).Space(19));
             menu = sidebar.Put(new StackPanel().Space(12, 6, 12), 1);
             WindowChrome.SetIsHitTestVisibleInChrome(menu, true);
             for (int i = 0; i < tabs.Length - 1; ++i) {
                 int index = i;
                 if (i == 0 || i == 3) {
-                    var group = U.Text(i == 0 ? "连接与采集" : "离线工具", 12, "#8AA2B7").Space(14, i == 0 ? 6 : 24, 0, 7);
+                    var group = U.Text(i == 0 ? "连接与采集" : "离线工具", 12, "Muted", true).Space(15, i == 0 ? 10 : 24, 0, 7);
                     groups[i == 0 ? 0 : 1] = group;
                     menu.Children.Add(group);
                 }
                 tabs[i] = NavButton(index);
                 menu.Children.Add(tabs[i]);
             }
-            version = U.Text("v1.1.0   /   Windows x64", 11, "#8AA2B7").Space(14, 12, 0, 19);
+            version = U.Text("v1.1.0    ·    Windows x64", 12, "Muted").Space(14, 12, 0, 19);
             tabs[7] = NavButton(7);
-            sidebar.Put(U.Stack(new Border { Height = 1, Background = U.Paint("#2A4052") }.Space(8, 0, 8, 12),
+            sidebar.Put(U.Stack(new Border { Height = 1 }.WithBg("Outline").Space(8, 0, 8, 12),
                 tabs[7], version).Space(12, 0, 12), 3);
-            var main = layout.Put(U.Grid("68 * 35", "*"), 0, 1);
+            var main = layout.Put(U.Grid("68 * 40", "*"), 0, 1);
             var top = U.Grid("*", "* a a");
             main.Put(U.Box(top, "Panel", 0, 0, false));
             top.Put(title.Space(22));
-            source.MaxWidth = 180;
+            source.MaxWidth = 162;
             sourceBadge = U.Box(U.Line(new System.Windows.Shapes.Ellipse {
-                Width = 7, Height = 7, Fill = U.Paint("#158775") }.Space(0, 0, 7), source), "Tint", 0, 6, false);
+                Width = 7, Height = 7, Fill = U.Paint("#119580") }.Space(0, 0, 7), source), "Online", 0, 16, false);
             sourceBadge.VerticalAlignment = VerticalAlignment.Center;
-            sourceBadge.Padding = new Thickness(10, 6, 10, 6);
-            var configure = U.Btn("连接设置", ConnectionDialog, "std", "settings").Id("Connect").Hint("连接设置  F2");
-            disconnect = U.Btn("断开", Disconnect, "ghost").Id("Disconnect");
+            sourceBadge.Padding = new Thickness(12, 7, 12, 7);
+            configure = U.Btn("连接设置", ConnectionDialog, "tonal", "settings").Id("Connect").Hint("连接设置  F2");
+            disconnect = U.Btn("", Disconnect, "ghost", "disconnect").Id("Disconnect").Hint("断开当前连接");
+            recordButton = U.Btn("录制", ToggleRecording, "std", "record").Id("Record").Hint("连续写入 .zcap 分卷  Ctrl+R");
             themeButton = U.Btn("", ChangeTheme, "ghost", "moon").Id("Theme").Hint("切换深浅色");
-            var controls = top.Put(U.Line(sourceBadge, configure.Space(12), disconnect.Space(4),
-                new Border { Width = 1, Height = 20 }.WithBg("Line").Space(9, 0, 9),
-                themeButton), 0, 1);
+            var controls = top.Put(U.Line(sourceBadge, disconnect.Space(3), configure.Space(3),
+                new Border { Width = 1, Height = 22 }.WithBg("Line").Space(14, 0, 14),
+                recordButton, themeButton.Space(7)), 0, 1);
             WindowChrome.SetIsHitTestVisibleInChrome(controls, true);
-            var frame = top.Put(U.Line(WindowButton("\uE921", "最小化", () => WindowState = WindowState.Minimized),
-                WindowButton("\uE922", "最大化或还原", () => WindowState = WindowState == WindowState.Maximized ?
-                    WindowState.Normal : WindowState.Maximized), WindowButton("\uE8BB", "关闭", Close)).Space(8, 0, 10), 0, 2);
+            var frame = top.Put(U.Line(WindowButton("minus", "最小化", () => WindowState = WindowState.Minimized),
+                WindowButton("square", "最大化或还原", () => WindowState = WindowState == WindowState.Maximized ?
+                    WindowState.Normal : WindowState.Maximized), WindowButton("close", "关闭", Close)).Space(8, 0, 10), 0, 2);
             WindowChrome.SetIsHitTestVisibleInChrome(frame, true);
             main.Put(host.Space(20, 17, 20), 1);
             var status = main.Put(U.Grid("*", "* a").Space(23, 0, 23), 2);
-            status.Put(message);
+            status.Put(message.Id("Status"));
+            feedback = status.Put(new Md.Snackbar {
+                Name = "Feedback", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                MinWidth = 0, MaxWidth = 620, Foreground = Brushes.White, FontSize = 12, CornerRadius = new CornerRadius(9),
+                IsHitTestVisible = false, Focusable = false, ClipToBounds = true
+            });
             status.Put(totals.Space(10), 0, 1);
 
             SizeChanged += (s, e) => ResizeLayout();
@@ -133,14 +142,13 @@ namespace ZeroEmbed {
             Closed += (s, e) => {
                 pulse.Stop();
                 if (connection != null) connection.Dispose();
+                if (recorder != null) recorder.Dispose();
             };
             Loaded += (s, e) => { ResizeLayout(); if (demo != null) simulated.Start(); pulse.Start(); };
         }
 
         Button WindowButton(string glyph, string description, Action action) {
-            var b = U.Btn(glyph, action, "ghost").Hint(description);
-            b.FontFamily = new FontFamily("Segoe MDL2 Assets");
-            b.FontSize = 12;
+            var b = U.Btn("", action, "ghost", glyph).Hint(description);
             b.Width = 37;
             return b;
         }
@@ -154,7 +162,9 @@ namespace ZeroEmbed {
             layout.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
             WindowChrome.GetWindowChrome(this).CaptionHeight = 59 * scale;
             compact = ActualWidth / scale < 1140;
-            layout.ColumnDefinitions[0].Width = new GridLength(compact ? 72 : 188);
+            layout.ColumnDefinitions[0].Width = new GridLength(compact ? 72 : 196);
+            source.MaxWidth = compact ? 108 : 162;
+            U.Content(configure, compact ? "连接" : "连接设置", "settings");
             version.Visibility = brandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             brand.Margin = new Thickness(compact ? 18 : 19, 0, 0, 0);
             foreach (var g in groups) g.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
@@ -176,6 +186,9 @@ namespace ZeroEmbed {
             else if (e.Key == Key.F1) Navigate(7);
             else if (e.Key == Key.F2) ConnectionDialog();
             else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S) SaveCapture();
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.R) {
+                if (!e.IsRepeat && recordButton.IsEnabled) ToggleRecording();
+            }
             else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F && active == 0) logFilter.Focus();
             else return;
             e.Handled = true;
@@ -187,8 +200,9 @@ namespace ZeroEmbed {
             active = page;
             title.Text = Names[page];
             for (int i = 0; i < tabs.Length; ++i) {
-                tabs[i].Background = U.Paint(i == page ? "#1D4D50" : "#00102436");
-                tabs[i].Foreground = U.Paint(i == page ? "#83F1D4" : "#C5D4E3");
+                if (i == page) tabs[i].SetResourceReference(BackgroundProperty, "Selected");
+                else tabs[i].Background = Brushes.Transparent;
+                tabs[i].SetResourceReference(ForegroundProperty, i == page ? "Active" : "NavText");
                 tabs[i].FontWeight = i == page ? FontWeights.SemiBold : FontWeights.Normal;
             }
             if (pages[page] == null) {
@@ -205,6 +219,15 @@ namespace ZeroEmbed {
             message.ToolTip = text;
             message.SetResourceReference(TextBlock.ForegroundProperty, error ? "Error" : "Accent");
             noticeUntil = DateTime.UtcNow.AddSeconds(error ? 10 : 5);
+            if (!IsLoaded) return;
+            feedback.Background = U.Paint(error ? "#952A40" : "#2D304D");
+            var row = U.Grid("*", "a *");
+            row.Put(U.Icon(error ? "error" : "success", error ? "#FFDFE1" : "#86F1D3", 17));
+            row.Put(U.Text(text, 12, "#FFFFFF").Space(9), 0, 1);
+            feedback.Message = new Md.SnackbarMessage { Content = row, Margin = new Thickness(12, 6, 12, 6) };
+            feedback.IsActive = true;
+            message.Opacity = 0;
+            hideFeedback = uptime.ElapsedMilliseconds + (error ? 3800 : 2200);
         }
         void RunSafe(Action action) {
             try { action(); }

@@ -35,7 +35,9 @@ namespace ZeroEmbed {
             recapture = U.Btn("取当前记录", TakeSnapshot, "std", "refresh").Id("Recapture");
             openReplay = U.Btn("打开记录", OpenCapture, "main", "folder").Id("OpenReplay")
                 .Hint("打开或拖入 .zcap 会话或首列为 ms 的波形 CSV");
-            top.Put(U.Line(recapture, saveReplay.Space(8), replayCsv.Space(8), openReplay.Space(8)), 0, 1);
+            merge = U.Btn("合并分卷", MergeRecording, "tonal", "csv").Id("ExportSeries")
+                .Hint("选择 .zcap 首卷，把所有分卷的数值行连续导出为 CSV");
+            top.Put(U.Line(recapture, saveReplay.Space(8), replayCsv.Space(8), merge.Space(8), openReplay.Space(8)), 0, 1);
             page.Put(top);
             var display = U.Grid("* a", "*");
             replayScope = new Scope { Seconds = 5 };
@@ -60,7 +62,7 @@ namespace ZeroEmbed {
             transport.Put(scrub.Space(14, 0, 14), 0, 1);
             transport.Put(timeReadout, 0, 2);
             display.Put(transport.Space(16, 2, 18, 14), 1);
-            page.Put(U.Box(display, "#0D2232", 0, 10, false), 2);
+            page.Put(U.Card(display, "#141C30"), 2);
             var table = U.Grid("a 1 *", "*");
             var tools = U.Grid("*", "* a");
             frameKind = U.Text("原始记录", 16, "Ink", true).Id("FrameKind");
@@ -73,7 +75,7 @@ namespace ZeroEmbed {
             frames.SelectionChanged += (s,e) => { if (!seeking && frames.SelectedIndex >= 0) Seek(frames.SelectedIndex + 1); };
             frames.MouseDoubleClick += (s,e) => InspectSelected(frames);
             table.Put(WholeRows(frames).Space(10, 3, 6, 3), 2);
-            page.Put(U.Box(table, "Panel", 0), 4);
+            page.Put(U.Card(table), 4);
             page.AllowDrop = true;
             page.PreviewDragOver += (s,e) => {
                 e.Effects = openReplay.IsEnabled && e.Data.GetDataPresent(DataFormats.FileDrop)

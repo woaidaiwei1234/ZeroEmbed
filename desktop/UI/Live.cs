@@ -49,7 +49,7 @@ namespace ZeroEmbed {
         readonly ComboBox flow = U.Choice(0, 79, "全部", "接收", "发送");
         readonly Queue<LogRow> recent = new Queue<LogRow>();
         readonly Decoder decoder = Encoding.UTF8.GetDecoder();
-        Border terminal, plotBox;
+        FrameworkElement terminal, plotBox;
         Button freeze, expand, pauseLog, send, cycle, lockY, presets;
         Sample[] frozen;
         string[] frozenNames;
@@ -100,17 +100,18 @@ namespace ZeroEmbed {
                 U.Btn("", SavePlot, "scope", "photo").Space(7).Hint("保存波形图为 PNG"), expand.Space(7)), 0, 2);
             plotArea.Put(top);
             plotArea.Put(scope, 1);
-            plotBox = U.Box(plotArea, "#0D2232", 0, 11, false);
+            plotBox = U.Card(plotArea, "#141C30");
             livePanel.Put(plotBox);
-            terminal = U.Box(TerminalView(), "Panel", 0, 10);
+            terminal = U.Card(TerminalView());
             livePanel.Put(terminal, 2);
             return livePanel;
         }
         FrameworkElement TerminalView() {
             var panel = U.Grid("54 1 * 1 61", "*");
             var bar = U.Grid("*", "a * a").Space(17, 0, 13);
-            var label = U.Text("收发记录", 16, "Ink", true);
-            bar.Put(U.Line(label, presentation.Space(15).Hint("显示格式"), flow.Space(8).Hint("按方向过滤")));
+            var label = U.Text("收发记录", 16, "Ink", true).Space(8);
+            bar.Put(U.Line(U.Icon("console", "Accent", 20), label, presentation.Space(15).Hint("显示格式"),
+                flow.Space(8).Hint("按方向过滤")));
             var search = U.Grid("*", "*");
             search.MaxWidth = 248;
             search.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -133,7 +134,7 @@ namespace ZeroEmbed {
             panel.Put(U.Rule(), 3);
             var sendBar = U.Grid("*", "a * a").Space(14, 0, 14);
             send = U.Btn("发送", SendText, "main", "send").Id("Send").Hint("按 Enter 发送一次");
-            presets = U.Btn("常用", OpenPresets, "std").Id("Presets").Hint("填入示例或本次使用过的指令");
+            presets = U.Btn("常用", OpenPresets, "tonal", "links").Id("Presets").Hint("填入示例或本次使用过的指令");
             cycle = U.Btn("定时", CycleDialog, "std", "clock").Id("Cycle").Hint("间隔发送有限次数，再点一次停止");
             sendBar.Put(U.Line(presets, sendType.Space(8)));
             sendBar.Put(outgoing.Space(8, 0, 8).Hint("发送内容，支持 UTF-8 文本或十六进制字节"), 0, 1);
@@ -205,6 +206,7 @@ namespace ZeroEmbed {
             frozen = null;
             log.Items.Clear();
             awaitingRows = 0;
+            lastRateTime = 0;
             lastSampleCount = tx = rx = 0;
             if (paused) Pause();
             U.Content(freeze, "冻结", "pause");
@@ -213,6 +215,7 @@ namespace ZeroEmbed {
         }
         void Record(Packet p) {
             capture.Add(p);
+            if (demo != null && recorder != null && !finishing) recorder.TryWrite(p);
             if (p.Rx) {
                 rx += p.Data.Length;
                 plot.Feed(p.Ms, p.Data);

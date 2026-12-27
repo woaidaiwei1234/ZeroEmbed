@@ -31,6 +31,7 @@ namespace ZeroEmbed {
         }
 
         void ConnectionDialog() {
+            if (Recording) { Notify("请先停止录制，再切换设备。", true); return; }
             if (connection != null) { Notify("切换设备前请先断开当前连接。", true); return; }
             var mode = U.Choice(lastMode, double.NaN, "串口   UART / USB 转串口", "TCP 客户端   原始字节流", "内置模拟设备").Id("Mode");
             var port = U.Choice(-1, double.NaN);

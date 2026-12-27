@@ -83,6 +83,35 @@ namespace ZeroEmbed.Tests {
             } finally { listener.Stop(); }
         }
 
+        static void TestLinkRecordingWithoutUiDrain() {
+            RecordingFolder(first => {
+                var server = new TcpListener(IPAddress.Loopback, 0);
+                server.Start();
+                try {
+                    using (var link = Link.Tcp("127.0.0.1", ((IPEndPoint)server.LocalEndpoint).Port))
+                    using (var trace = new DiskRecording(first, "tcp"))
+                    using (var peer = server.AcceptTcpClient()) {
+                        WaitFor(link, LinkKind.Opened);
+                        link.Recording = trace;
+                        var stream = peer.GetStream();
+                        byte[] block = new byte[1048576];
+                        new Random(5).NextBytes(block);
+                        stream.Write(block, 0, block.Length);
+                        Check(SpinWait.SpinUntil(() => trace.BytesWritten == block.Length, 8000));
+                        Check(link.TrySend(H("41 54")));
+                        Check(SpinWait.SpinUntil(() => trace.BytesWritten == block.Length + 2, 3000));
+                        link.Recording = null;
+                        trace.Finish();
+                        Eq(null, trace.Error);
+                        var recorded = CaptureFile.Open(first);
+                        Check(recorded.Bytes(true).SequenceEqual(block));
+                        Eq("41 54", Bytes.Hex(recorded.Bytes(false)));
+                        Check(WaitFor(link, LinkKind.Data).Packet.Rx);
+                    }
+                } finally { server.Stop(); }
+            });
+        }
+
         static void TestOptionalCBridge() {
             string node = Environment.GetEnvironmentVariable("ZE_NODE");
             if (string.IsNullOrEmpty(node)) {

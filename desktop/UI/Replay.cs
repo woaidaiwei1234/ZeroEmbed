@@ -19,6 +19,10 @@ namespace ZeroEmbed {
         ListBox frames;
         ComboBox speed;
         Button play, prev, next, rewind, frameInspect, saveReplay, replayCsv, openReplay, recapture;
+        Button nextPart, prevPart, lastFile;
+        StackPanel parts;
+        TextBlock partLabel;
+        RecordingPart part;
         Slider scrub;
         bool playing, seeking;
         long playStart;
@@ -72,7 +76,13 @@ namespace ZeroEmbed {
             var table = U.Grid("a 1 *", "*");
             var tools = U.Grid("*", "* a");
             frameKind = U.Text("原始记录", 16, "Ink", true).Id("FrameKind");
-            tools.Put(U.Line(frameKind, U.Pill("只读回放").Space(10)));
+            lastFile = U.Btn("最近录制", () => LoadReplay(lastRecording), "ghost", "history").Id("LastRecording");
+            nextPart = U.Btn("", () => LoadReplay(part.Relative(1)), "ghost", "right").Id("NextPart").Hint("下一卷");
+            prevPart = U.Btn("", () => LoadReplay(part.Relative(-1)), "ghost", "left").Id("PrevPart").Hint("上一卷");
+            partLabel = U.Text("", 13, "Accent", true).Id("PartLabel");
+            parts = U.Line(prevPart, partLabel, nextPart);
+            tools.Put(U.Line(frameKind, U.Pill("只读回放").Space(10), parts.Space(8), lastFile.Space(8)));
+            UpdateVolumeButtons();
             frameInspect = U.Btn("检查字节", () => InspectSelected(frames), "ghost", "code").Id("FrameToBytes");
             tools.Put(U.Line(U.Btn("复制 HEX", () => CopySelected(frames), "ghost", "copy"), frameInspect.Space(6)), 0, 1);
             table.Put(tools.Space(17, 7, 13, 7));
@@ -114,22 +124,36 @@ namespace ZeroEmbed {
             if (open.ShowDialog(this) != true) return;
             LoadReplay(open.FileName);
         }
-        async void LoadReplay(string path) {
+        void UpdateVolumeButtons() {
+            if (lastFile == null) return;
+            lastFile.Visibility = lastRecording == null ? Visibility.Collapsed : Visibility.Visible;
+            lastFile.ToolTip = lastRecording;
+            lastFile.IsEnabled = openReplay.IsEnabled;
+            parts.Visibility = part != null && part.Total > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (part == null) return;
+            partLabel.Text = part.Index + " / " + part.Total + " 卷";
+            prevPart.IsEnabled = openReplay.IsEnabled && part.Index > 1;
+            nextPart.IsEnabled = openReplay.IsEnabled && part.Index < part.Total;
+        }
+        internal async void LoadReplay(string path) {
             if (!openReplay.IsEnabled) return;
             openReplay.IsEnabled = recapture.IsEnabled = false;
+            UpdateVolumeButtons();
             StopPlayback();
             try {
                 string ext = Path.GetExtension(path).ToLowerInvariant();
                 string name = Path.GetFileName(path);
                 if (ext == ".csv") UseCapture(await Task.Run(() => WaveCsv.Open(path)), "csv", name);
                 else if (ext == ".zcap") {
-                    var file = await Task.Run(() => CaptureFile.Open(path));
-                    UseCapture(file.Records, file.Source, name);
+                    var file = await Task.Run(() => Tuple.Create(CaptureFile.Open(path), RecordingPart.Resolve(path)));
+                    UseCapture(file.Item1.Records, file.Item1.Source, name, file.Item2);
                 } else throw new FormatException("请选择 .zcap 会话或波形 CSV。");
             } catch (Exception e) { Notify(e.GetBaseException().Message, true); }
-            finally { openReplay.IsEnabled = recapture.IsEnabled = true; }
+            finally { openReplay.IsEnabled = recapture.IsEnabled = true; UpdateVolumeButtons(); }
         }
-        void UseCapture(Packet[] packets, string sourceName, string label) {
+        void UseCapture(Packet[] packets, string sourceName, string label, RecordingPart piece = null) {
+            part = piece;
+            UpdateVolumeButtons();
             replayOrigin = sourceName;
             label = (replayOrigin == "demo" ? "模拟  " : replayOrigin == "serial" ? "串口  " :
                 replayOrigin == "tcp" ? "TCP  " : replayOrigin == "csv" ? "CSV  " : "") + label;

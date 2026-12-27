@@ -8,7 +8,7 @@ using Microsoft.Win32;
 namespace ZeroEmbed {
     internal sealed partial class Bench {
         DiskRecording recorder;
-        string linkError;
+        string linkError, lastRecording;
         bool finishing;
         long lastRateTime, lastRx, lastTx;
         long rxSpeed, txSpeed;
@@ -57,6 +57,10 @@ namespace ZeroEmbed {
             recordButton.ClearValue(ForegroundProperty);
             recordButton.ClearValue(BorderBrushProperty);
             recordButton.Hint("连续写入 .zcap 分卷  Ctrl+R");
+            if (trace.Count > 0) {
+                lastRecording = trace.FirstFile;
+                UpdateVolumeButtons();
+            }
             if (trace.Error != null) Notify("录制停止 · " + trace.Error + " 请检查磁盘上的分卷。", true);
             else if (linkError != null) Notify(linkError + " 录制已停止，已写入 " + trace.Count + " 条。", true);
             else if (trace.Count == 0) Notify("期间没有收发数据，未创建文件。");

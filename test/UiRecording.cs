@@ -28,6 +28,9 @@ namespace ZeroEmbed.Tests {
                     Check(data.Records.Any(p => p.Rx && p.Show(false).Contains("PONG")));
                     Check(data.Records.Any(p => !p.Rx && p.Data[0] == 1 && p.Data.Length == 8));
                     Click("Nav1");
+                    Click("LastRecording");
+                    Await(() => Get<Button>("OpenReplay").IsEnabled);
+                    Eq(data.Records.Length, Get<ListBox>("Frames").Items.Count);
                     var merge = Get<Button>("ExportSeries");
                     Check(merge.IsEnabled);
                     string output = Path.ChangeExtension(first, ".csv");
@@ -40,6 +43,32 @@ namespace ZeroEmbed.Tests {
                     Check(!button.IsEnabled);
                 });
             } finally { if (File.Exists(first)) File.Delete(first); }
+        }
+        static void TestUiRecordingParts() {
+            string first = Path.Combine(Path.GetTempPath(), "ZE-" + Guid.NewGuid().ToString("N") + ".zcap");
+            string second = RecordingSeries.PartPath(first, 2);
+            try {
+                SafeFile.Text(first, new CaptureFile(new[] {new Packet(99, true, Bytes.Text("42\n"))}, "demo").Write);
+                SafeFile.Text(second, new CaptureFile(new[] {new Packet(105, true, Bytes.Text("63\n"))}, "demo").Write);
+                OnBench(delegate {
+                    Click("Nav1");
+                    window.LoadReplay(second);
+                    Await(() => Get<Button>("OpenReplay").IsEnabled);
+                    Check(!Get<Button>("NextPart").IsEnabled);
+                    Click("PrevPart");
+                    Await(() => Get<Button>("OpenReplay").IsEnabled);
+                    Check(!Get<Button>("PrevPart").IsEnabled);
+                    Eq(99L, ((LogRow)Get<ListBox>("Frames").Items[0]).Packet.Ms);
+                    Click("NextPart");
+                    Await(() => Get<Button>("OpenReplay").IsEnabled);
+                    Eq(105L, ((LogRow)Get<ListBox>("Frames").Items[0]).Packet.Ms);
+                    Click("Recapture");
+                    Check(Find<Button>(window, "PrevPart") == null);
+                });
+            } finally {
+                if (File.Exists(first)) File.Delete(first);
+                if (File.Exists(second)) File.Delete(second);
+            }
         }
 
         static void TestUiRecordingClose() {

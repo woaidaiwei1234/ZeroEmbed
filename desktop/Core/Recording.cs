@@ -37,7 +37,8 @@ namespace ZeroEmbed {
             if (!FirstFile.EndsWith(".zcap", StringComparison.OrdinalIgnoreCase) || limit < 1)
                 throw new FormatException("录制文件请使用 .zcap 扩展名。");
             if (!Directory.Exists(Path.GetDirectoryName(FirstFile))) throw new DirectoryNotFoundException("录制目录不存在。");
-            if (File.Exists(FirstFile) || Directory.Exists(FirstFile) || RecordingSeries.LastPart(FirstFile) > 1)
+            var slot = RecordingPart.Resolve(FirstFile);
+            if (File.Exists(FirstFile) || Directory.Exists(FirstFile) || slot.Index != 1 || slot.Total > 1)
                 throw new IOException("文件或同名分卷已存在，请另选名称。");
             budget = limit;
             worker = new Thread(WriteLoop) { IsBackground = true, Name = "ZeroEmbed capture" };
@@ -121,6 +122,32 @@ namespace ZeroEmbed {
         }
     }
 
+    internal sealed class RecordingPart {
+        public readonly string First;
+        public readonly int Index, Total;
+        RecordingPart(string first, int index) {
+            First = first;
+            Index = index;
+            Total = RecordingSeries.LastPart(first);
+        }
+        public static RecordingPart Resolve(string path) {
+            string name = Path.ChangeExtension(path, null);
+            string suffix = Path.GetExtension(name);
+            int i;
+            if (suffix.Length >= 5 && int.TryParse(suffix.Substring(1), NumberStyles.None, CultureInfo.InvariantCulture, out i)
+                && i >= 2) {
+                string first = Path.ChangeExtension(name, ".zcap");
+                if (File.Exists(first) && string.Equals(RecordingSeries.PartPath(first, i), path, StringComparison.OrdinalIgnoreCase))
+                    return new RecordingPart(first, i);
+            }
+            return new RecordingPart(path, 1);
+        }
+        public string Relative(int step) {
+            if (Index + step < 1 || Index + step > Total) throw new ArgumentOutOfRangeException("step");
+            return RecordingSeries.PartPath(First, Index + step);
+        }
+    }
+
     internal sealed class RecordingSeries {
         public long Rows, Skipped;
         public static string PartPath(string first, int index) {
@@ -145,7 +172,9 @@ namespace ZeroEmbed {
         public static IEnumerable<Packet> Read(string first) {
             if (!first.EndsWith(".zcap", StringComparison.OrdinalIgnoreCase))
                 throw new FormatException("请选择第一卷 .zcap 文件。");
-            int parts = LastPart(first);
+            var selected = RecordingPart.Resolve(first);
+            if (selected.Index != 1) throw new FormatException("请从首卷合并 " + Path.GetFileName(selected.First));
+            int parts = selected.Total;
             long last = 0;
             string source = null;
             for (int index = 1; index <= parts; ++index) {

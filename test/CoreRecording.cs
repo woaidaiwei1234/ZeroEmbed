@@ -35,6 +35,15 @@ namespace ZeroEmbed.Tests {
                 Eq(12099L, Capture.Open(second).First().Ms);
                 Eq(1, Capture.Open(third).Length);
                 Eq(24001, RecordingSeries.Read(first).Count());
+                var part = RecordingPart.Resolve(second);
+                Eq(first, part.First);
+                Eq(2, part.Index);
+                Eq(3, part.Total);
+                Eq(first, part.Relative(-1));
+                Eq(third, part.Relative(1));
+                Reject(() => RecordingSeries.Read(second).ToList());
+                Reject(() => RecordingSeries.Read(third).ToList());
+                Eq(12000, Capture.Open(second).Length);
             });
         }
         static void TestRecordingBytesAndCollisions() {

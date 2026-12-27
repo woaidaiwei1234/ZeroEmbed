@@ -73,6 +73,16 @@ namespace ZeroEmbed {
             Positive(ohms, microfarad);
             return 1e6 / (2 * Math.PI * ohms * microfarad);
         }
+        public static int I2c(int address, bool read) {
+            if (address < 0 || address > 127) throw new FormatException("请输入 7 位地址，范围为 0x00 到 0x7F。");
+            return (address << 1) | (read ? 1 : 0);
+        }
+        public static double Ntc(double resistance, double r25, double beta) {
+            Positive(resistance, r25, beta);
+            double reciprocal = 1.0 / 298.15 + Math.Log(resistance / r25) / beta;
+            if (reciprocal <= 0) throw new FormatException("参数无法得到有效的绝对温度。");
+            return 1.0 / reciprocal - 273.15;
+        }
         static int FullScale(double vref, int n) {
             Positive(vref);
             if (n < 1 || n > 24) throw new FormatException("ADC 位数应在 1 到 24 之间。");

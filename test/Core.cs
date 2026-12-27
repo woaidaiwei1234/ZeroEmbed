@@ -25,8 +25,10 @@ namespace ZeroEmbed.Tests {
         [STAThread]
         static int Main() {
             Console.OutputEncoding = Encoding.UTF8;
+            string filter = Environment.GetEnvironmentVariable("ZE_TEST");
             foreach (var method in typeof(Tests).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
                 .Where(m => m.Name.StartsWith("Test", StringComparison.Ordinal)).OrderBy(m => m.Name)) {
+                if (!string.IsNullOrEmpty(filter) && !method.Name.Contains(filter)) continue;
                 try {
                     method.Invoke(null, null);
                     ++passed;

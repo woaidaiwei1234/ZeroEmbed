@@ -58,6 +58,12 @@ namespace ZeroEmbed {
                 p.Direction + "\t" + Convert.ToBase64String(p.Data));
         }
 
+        public static Packet[] Open(string path) {
+            using (var input = File.OpenRead(path)) {
+                if (input.Length > 8 * 1024 * 1024) throw new FormatException("文件超过 8 MiB。");
+                using (var reader = new StreamReader(input, new UTF8Encoding(false, true))) return Read(reader);
+            }
+        }
         public static Packet[] Read(TextReader reader) {
             if (reader.ReadLine() != "ZeroEmbed/1") throw new FormatException("请选择 ZeroEmbed 的 .zcap 记录。");
             var list = new List<Packet>();

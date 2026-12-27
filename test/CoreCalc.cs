@@ -50,6 +50,16 @@ namespace ZeroEmbed.Tests {
             Reject(() => Calc.Baud(1000000, 115200, 16));
             Reject(() => Calc.Baud(8000000, 0, 16));
         }
+        static void TestI2cAndThermistor() {
+            Eq(0xD0, Calc.I2c(0x68, false));
+            Eq(0xD1, Calc.I2c(0x68, true));
+            Reject(() => Calc.I2c(0x88, false));
+            Near(25, Calc.Ntc(10000, 10000, 3950));
+            Near(10.176512387, Calc.Ntc(20000, 10000, 3950));
+            Reject(() => Calc.Ntc(0, 10000, 3950));
+            Reject(() => Calc.Ntc(5000, 10000, 0));
+            Reject(() => Calc.Ntc(1, 1e9, 1));
+        }
         static void TestCOutput() {
             var writer = new StringWriter();
             Bytes.WriteArray(writer, H("00 01 80 FE FF"), "payload");

@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace ZeroEmbed {
+    internal sealed partial class Bench {
+        readonly List<Tuple<string, int, int>> history = new List<Tuple<string, int, int>>();
+        string linkName;
+        byte[] repeat;
+        int left, spacing;
+        long nextSend;
+        bool wasHardware;
+        void StartDemo() {
+            ResetData();
+            demo = new Demo();
+            for (int ms = 0; ms <= 8000; ms += demo.Period)
+                Record(new Packet(ms, true, demo.Tick(ms)));
+            lastSim = 8000;
+            simulated.Reset();
+            if (IsLoaded) simulated.Start();
+            wasHardware = false;
+            SetSource("模拟设备", true);
+            outgoing.Text = "PING";
+            sendType.SelectedIndex = ending.SelectedIndex = 0;
+            RefreshLive(true);
+            UpdateStatus();
+        }
+        void SetSource(string caption, bool usable) {
+            online = usable;
+            source.Text = caption;
+            source.ToolTip = caption;
+            source.SetResourceReference(TextBlock.ForegroundProperty, online ? "Accent" : "Muted");
+            sourceBadge.WithBg(online ? "Tint" : "Field");
+            ((FrameworkElement)((StackPanel)sourceBadge.Child).Children[0]).Opacity = online ? 1 : .25;
+            disconnect.IsEnabled = demo != null || connection != null;
+            send.IsEnabled = cycle.IsEnabled = online;
+            if (!online) { StopCycle(); StopReading(); }
+        }
+        void Disconnect() {
+            if (connection != null) {
+                connection.Dispose();
+                SetSource("正在断开", false);
+                disconnect.IsEnabled = false;
+            } else {
+                simulated.Stop();
+                demo = null;
+                SetSource("未连接", false);
+                RefreshLive(true);
+                Notify("连接已断开，可继续查看或保存记录。");
+            }
+        }
+        bool CanReplace() {
+            if (!wasHardware || capture.Count == 0) return true;
+            MessageBoxResult answer = MessageBox.Show(this,
+                "新会话将清空当前内存记录。先保存这次采集吗？", "ZeroEmbed", MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question, MessageBoxResult.Yes);
+            return answer == MessageBoxResult.No || (answer == MessageBoxResult.Yes && WriteCapture(capture.Snapshot()));
+        }
+        void ConnectDevice(string label, Func<Link> start) {
+            if (connection != null || !CanReplace()) return;
+            var opened = start();
+            simulated.Stop();
+            demo = null;
+            linkName = label;
+            connection = opened;
+            SetSource("连接中…", false);
+        }
+        void Handle(LinkEvent ev) {
+            if (ev.Kind == LinkKind.Opened) {
+                if (!disconnect.IsEnabled) return;
+                ResetData();
+                outgoing.Clear();
+                history.Clear();
+                logFilter.Clear();
+                wasHardware = true;
+                SetSource(linkName, true);
+                Notify("已连接 " + linkName + "，没有自动发送指令。");
+            } else if (ev.Kind == LinkKind.Closed) {
+                connection.Dispose();
+                connection = null;
+                SetSource("未连接", false);
+                Notify(ev.Message, ev.Message != "已断开");
+            } else if (wasHardware) Record(ev.Packet);
+        }
+        void UpdateStatus() {
+            totals.Text = string.Format("RX {0:N0} B     TX {1:N0} B     {2:N0} 条", rx, tx, capture.Count);
+            if (DateTime.UtcNow < noticeUntil) return;
+            if (repeat != null) {
+                message.Text = "定时发送中，剩余 " + left + " 次，返回收发区可停止。";
+                message.SetResourceReference(TextBlock.ForegroundProperty, "Orange");
+            } else if (capture.Dropped > 0) {
+                message.Text = "缓存已移出 " + capture.Dropped.ToString("N0") + " 条较早记录，保存仅含保留部分。";
+                message.SetResourceReference(TextBlock.ForegroundProperty, "Orange");
+            } else {
+                string[] hints = {
+                    "左键标记时间，移动测量间隔，右键清除。双击记录可检查字节。",
+                    "回放不会发送数据。当前连接仍在后台接收。",
+                    "从零开始填写协议地址。发送前请确认站号与设备说明。",
+                    "数据只在本机转换。送入发送框后仍需手动发送。",
+                    "位号从右侧的 0 起算。此处只做本地运算。",
+                    "文件仅在本地解析，原文件保持不变。",
+                    "输入使用标注单位，结果需结合器件手册复核。",
+                    "F2 选择连接，Ctrl+1 返回波形，Ctrl+S 保存当前采集。"
+                };
+                message.Text = hints[Math.Max(active, 0)];
+                message.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            }
+            message.ToolTip = message.Text;
+        }
+        void AdvanceDemo(long target) {
+            // Limit catch-up after sleep without leaving a gap in the default 5 s view.
+            if (target - lastSim > 10000)
+                lastSim += (target - lastSim - 10000) / demo.Period * demo.Period;
+            while (lastSim + demo.Period <= target) {
+                lastSim += demo.Period;
+                byte[] row = demo.Tick(lastSim);
+                if (row != null) Record(new Packet(lastSim, true, row));
+            }
+        }
+        void Tick() {
+            long now = uptime.ElapsedMilliseconds;
+            if (demo != null) AdvanceDemo(simulated.ElapsedMilliseconds + 8000);
+            else {
+                LinkEvent ev;
+                int batch = 0;
+                while (connection != null && ++batch <= 256 && connection.TryRead(out ev)) Handle(ev);
+            }
+            if (repeat != null && now >= nextSend) RepeatOnce();
+            CheckReading(now);
+            if (active == 1) TickReplay();
+            if (dataChanged && now - lastDraw >= 60) {
+                RefreshLive(false);
+                lastDraw = now;
+            }
+            if (now - lastStatus >= 250) { UpdateStatus(); lastStatus = now; }
+        }
+        bool Transmit(byte[] data) {
+            if (online && demo != null) {
+                long now = 8000 + simulated.ElapsedMilliseconds;
+                AdvanceDemo(now);
+                int oldPeriod = demo.Period;
+                Record(new Packet(now, false, data));
+                byte[] response = demo.Receive(data);
+                if (response.Length > 0) Record(new Packet(now, true, response));
+                // Preserve monotonic timestamps if a command changes the demo period.
+                if (demo.Period != oldPeriod) lastSim = now;
+                RefreshLive(true);
+                return true;
+            }
+            if (online && connection != null && connection.TrySend(data)) return true;
+            Notify(online ? "发送队列已满，请降低发送频率。" : "请先选择连接。", true);
+            return false;
+        }
+        byte[] Compose() {
+            return Bytes.Outgoing(outgoing.Text, sendType.SelectedIndex == 1,
+                new[] { "\n", "\r\n", "\r", "" }[ending.SelectedIndex]);
+        }
+        void SendText() {
+            RunSafe(delegate {
+                if (IsReading()) throw new FormatException("请等待本次 Modbus 读取结束。");
+                var data = Compose();
+                if (!Transmit(data)) return;
+                if (outgoing.Text.Length == 0 || outgoing.Text.Length > 1024) return;
+                var command = Tuple.Create(outgoing.Text, sendType.SelectedIndex, ending.SelectedIndex);
+                history.Remove(command);
+                history.Insert(0, command);
+                if (history.Count > 12) history.RemoveAt(history.Count - 1);
+            });
+        }
+        void OpenPresets() {
+            var menu = new ContextMenu { PlacementTarget = presets, Placement = PlacementMode.Bottom };
+            foreach (var text in new[] { "PING", "INFO", "STOP", "START", "RATE 40", "RATE 200" }) {
+                var item = new MenuItem { Header = "示例    " + text };
+                item.Click += (s, e) => Fill(text, 0, 0);
+                menu.Items.Add(item);
+            }
+            if (history.Count != 0) menu.Items.Add(new Separator());
+            foreach (var command in history) {
+                var item = new MenuItem { Header = new TextBlock {
+                    Text = (command.Item2 == 1 ? "HEX   " : "最近   ") + command.Item1,
+                    MaxWidth = 328, TextTrimming = TextTrimming.CharacterEllipsis } };
+                item.Click += (s, e) => Fill(command.Item1, command.Item2, command.Item3);
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+        }
+        void Fill(string data, int type, int endingIndex) {
+            if (repeat != null) StopCycle();
+            Navigate(0);
+            if (full) ExpandScope();
+            outgoing.Text = data;
+            sendType.SelectedIndex = type;
+            ending.SelectedIndex = endingIndex;
+            outgoing.Focus();
+            outgoing.CaretIndex = outgoing.Text.Length;
+            Notify("内容已填入发送框，尚未发送。");
+        }
+        void StopCycle() {
+            repeat = null;
+            U.Content(cycle, "定时", "clock");
+            cycle.Style = (Style)Application.Current.Resources["std"];
+            send.IsEnabled = online;
+        }
+        void RepeatOnce() {
+            if (!Transmit(repeat)) { StopCycle(); return; }
+            if (--left == 0) {
+                StopCycle();
+                Notify("本轮定时指令已提交。");
+            } else nextSend = uptime.ElapsedMilliseconds + spacing;
+        }
+    }
+}

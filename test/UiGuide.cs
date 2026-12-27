@@ -13,6 +13,7 @@ namespace ZeroEmbed.Tests {
                     Directory.CreateDirectory("build/checks");
                     File.WriteAllText("build/checks/guide.c", sample);
                 }
+                Check(sample.Contains("ze_timed_csv"));
                 Shot("guide");
                 Click("TryRtu");
                 Check(Get<Button>("Poll").IsVisible);

@@ -86,6 +86,10 @@ internal static class Smoke {
             Check(Get<TextBlock>("RunStatus").Text.Contains("全部通过"), "Test replay failed");
             Click("Nav10"); Click("EventSample");
             Check(Get<TextBox>("EventDetails").Text.Contains("temp_C=85"), "Missing event sample");
+            Click("Nav11"); Click("StepDemo");
+            Check(Get<TextBlock>("StepAExcess").Text.Contains("27.44"),"Step response");
+            Click("TimingPage");
+            Check(Get<ListBox>("TimingRows").Items.Count==161,"Device timing");
             Click("Nav7"); Click("TryPing"); Click("Disconnect");
             Check(!Get<Button>("Send").IsEnabled, "Send available when disconnected");
             var icons = new IntPtr[1];

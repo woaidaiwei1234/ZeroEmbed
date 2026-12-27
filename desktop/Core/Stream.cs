@@ -163,7 +163,10 @@ namespace ZeroEmbed {
     internal sealed class Sample {
         public readonly long Ms;
         public readonly double[] Values;
-        public Sample(long ms, double[] values) { Ms = ms; Values = values; }
+        public readonly uint? Seq, DeviceMs;
+        public Sample(long ms, double[] values, uint? seq=null, uint? deviceMs=null) {
+            Ms=ms; Values=values; Seq=seq; DeviceMs=deviceMs;
+        }
     }
 
     internal sealed class Telemetry {
@@ -224,6 +227,16 @@ namespace ZeroEmbed {
             return text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         }
         bool Parse(long ms, string text) {
+            uint? seq=null,device=null;
+            if(text.StartsWith("@",StringComparison.Ordinal)) {
+                int bar=text.IndexOf('|');
+                if(bar<4 || bar>22)return false;
+                string[] stamp=text.Substring(1,bar-1).Split(',');
+                uint a,b;
+                if(stamp.Length!=2 || !WaveCsv.Counter(stamp[0],out a) || !WaveCsv.Counter(stamp[1],out b))
+                    return false;
+                seq=a;device=b;text=text.Substring(bar+1);
+            }
             var fields = Fields(text);
             if (fields.Length == 0 || fields.Length > 8) return false;
             var values = new double[fields.Length];
@@ -244,27 +257,34 @@ namespace ZeroEmbed {
                 if (!double.TryParse(field, NumberStyles.Float, CultureInfo.InvariantCulture, out values[i])
                     || double.IsNaN(values[i]) || Math.Abs(values[i]) > 1e15) return false;
             }
-            Append(ms, values, names);
+            Store(new Sample(ms,values,seq,device),names);
             return true;
         }
-        void Append(long ms, double[] values, string[] names) {
+        void Append(long ms, double[] values, string[] names) { Store(new Sample(ms,values),names); }
+        void Store(Sample sample,string[] names) {
             if (names != Names && !names.SequenceEqual(Names)) {
                 Replaced += history.Count;
                 history.Clear();
                 Names = names;
             }
-            var sample = new Sample(ms, values);
             history.Enqueue(sample);
             if (history.Count > 30000) { history.Dequeue(); ++Replaced; }
             if (Parsed != null) Parsed(sample, Names);
         }
         public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {
             if (samples.Length == 0) throw new FormatException("暂无可导出的数值行。");
-            writer.WriteLine("ms," + string.Join(",", WaveCsv.Headers(names, samples[0].Values.Length)));
+            if(samples.Any(s=>s.Seq.HasValue!=samples[0].Seq.HasValue))throw new FormatException("请将带时间戳的采样与普通采样分开导出。");
+            WriteHeader(writer,samples[0],names);
             foreach (var sample in samples) WriteRow(writer, sample);
+        }
+        public static void WriteHeader(TextWriter writer,Sample sample,string[] names) {
+            writer.WriteLine((sample.Seq.HasValue?"ms,@seq,@device_ms,":"ms,") +
+                string.Join(",",WaveCsv.Headers(names,sample.Values.Length)));
         }
         public static void WriteRow(TextWriter writer, Sample sample) {
             writer.Write(sample.Ms.ToString(CultureInfo.InvariantCulture));
+            if(sample.Seq.HasValue) writer.Write(","+sample.Seq.Value.ToString(CultureInfo.InvariantCulture)+
+                ","+sample.DeviceMs.Value.ToString(CultureInfo.InvariantCulture));
             foreach (double v in sample.Values) writer.Write("," + v.ToString("R", CultureInfo.InvariantCulture));
             writer.WriteLine();
         }

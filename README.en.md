@@ -1,6 +1,6 @@
 # ZeroEmbed
 
-[简体中文](README.md) · [Windows x64 ZIP](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-win-x64.zip) · [C99 library](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-C99.zip) · [SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/SHA256SUMS.txt)
+[简体中文](README.md) · [Windows x64 ZIP](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/ZeroEmbed-1.3.0-win-x64.zip) · [C99 library](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/ZeroEmbed-1.3.0-C99.zip) · [SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/SHA256SUMS.txt)
 
 ZeroEmbed pairs a portable Windows serial workbench with a small C99 library. Stream sensor values, capture a conversation and inspect the bytes that produced an unexpected reading. The desktop interface is in Simplified Chinese. The CLI help and C headers are in English.
 

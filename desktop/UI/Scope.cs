@@ -67,6 +67,11 @@ namespace ZeroEmbed {
         }
         public void Mark(Sample sample) { marker = sample; InvalidateVisual(); }
         public int Nearest(long ms) { return Window.Nearest(ms); }
+        public void MarkNearest(long ms) {
+            if(ms<Window.Start || ms>Window.End)Fit();
+            int n=Nearest(ms);
+            Mark(n<0?null:data[n]);
+        }
         void Inspect() {
             if (data.Length != 0 && Inspecting != null) Inspecting();
         }

@@ -21,3 +21,12 @@ void report_named(int32_t temp_centi, int32_t millivolts, int32_t rpm) {
     size_t n = ze_named_csv(line, sizeof line, channels, 3);
     if (n) uart_write((const uint8_t *)line, n);
 }
+
+/* Increment sequence at sampling, even when the TX queue is full.
+ * Example: report_timed(7, 240, 50, 486) sends @7,240|cmd:50,rpm:486. */
+void report_timed(uint32_t sequence, uint32_t sampled_ms, int16_t cmd, int16_t rpm) {
+    const ze_channel channels[] = {{"cmd", cmd, 0}, {"rpm", rpm, 0}};
+    char line[64];
+    size_t n = ze_timed_csv(line, sizeof line, sequence, sampled_ms, channels, 2);
+    if (n) uart_write((const uint8_t *)line, n);
+}

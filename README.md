@@ -4,7 +4,7 @@
 
 从串口里一行 `24.5,300,0.83` 开始，把三条曲线画出来。遇到异常，保存收发记录，逐条回放，双击原始数据检查字节序、CRC 和寄存器位。手边没有开发板时，内置模拟设备和独立 C 节点都能跑起来。
 
-**[下载 Windows x64 便携包](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-win-x64.zip)**　·　[仅下载 C99 库](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-C99.zip)　·　[SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/SHA256SUMS.txt)　·　[所有版本](https://github.com/woaidaiwei1234/ZeroEmbed/releases)
+**[下载 Windows x64 便携包](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/ZeroEmbed-1.3.0-win-x64.zip)**　·　[仅下载 C99 库](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/ZeroEmbed-1.3.0-C99.zip)　·　[SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.3.0/SHA256SUMS.txt)　·　[所有版本](https://github.com/woaidaiwei1234/ZeroEmbed/releases)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-night.png">

@@ -91,6 +91,24 @@ static void lines(void) {
     CHECK(ze_csv(out, sizeof out, NULL, 0) == 0);
 }
 
+static void timed_csv(void) {
+    const ze_channel values[] = {{"rpm",1200,0},{"temp_C",-5,2}};
+    const char expected[] = "@4294967295,4294967280|rpm:1200,temp_C:-0.05\n";
+    char out[80];
+    size_t i;
+    for (i = 0; i < sizeof expected; ++i) {
+        memset(out, 0x55, sizeof out);
+        CHECK(ze_timed_csv(out, i, UINT32_MAX, UINT32_MAX-15, values, 2) == 0);
+        CHECK(out[i] == 0x55);
+    }
+    CHECK(ze_timed_csv(out, sizeof expected, UINT32_MAX, UINT32_MAX-15, values, 2) == sizeof expected - 1);
+    CHECK(!strcmp(out, expected));
+    CHECK(ze_timed_csv(out, sizeof out, 0, 0, values, 1) == sizeof "@0,0|rpm:1200\n" - 1);
+    CHECK(!strcmp(out, "@0,0|rpm:1200\n"));
+    CHECK(!ze_timed_csv(NULL, sizeof out, 1, 2, values, 1));
+    CHECK(!ze_timed_csv(out, sizeof out, 1, 2, NULL, 1));
+}
+
 static void named_csv(void) {
     ze_channel values[] = {{"temp_C", -5, 2}, {"bat_V", 3300, 3},
                            {"rpm", 1200, 0}, {"offset", INT32_MIN, 9}};
@@ -163,7 +181,7 @@ static void rtu(void) {
 }
 
 int main(void) {
-    fifo(); timing(); filter(); lines(); named_csv(); rtu();
+    fifo(); timing(); filter(); lines(); named_csv(); timed_csv(); rtu();
     printf("C core: %u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

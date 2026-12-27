@@ -6,7 +6,7 @@ using System.Text;
 
 namespace ZeroEmbed {
     internal static class Command {
-        const string Usage = @"ZeroEmbed 1.2.0 | offline utilities
+        const string Usage = @"ZeroEmbed 1.3.0 | offline utilities
   ze crc <hex bytes>
   ze crc --text <UTF-8 string>
   ze rtu <unit> <function 1..4> <start> <count>
@@ -14,6 +14,8 @@ namespace ZeroEmbed {
   ze convert <input> <output.bin|.hex|.h> [--base address] [--fill byte]
   ze csv <input.zcap> <output.csv>
   ze test <input.zcap> <steps.zetest> [device.zeprofile]
+  ze step <input.csv|zcap> <command> <feedback> [band_pct [device_segment]]
+  ze timing <input.csv|zcap> [report.csv]
   ze events <input.zcap> [LEVEL [module [text]]]
   ze series <first.zcap> <output.csv> [--profile device.zeprofile]
 
@@ -34,6 +36,28 @@ Existing files are never overwritten. No serial or network connection is opened.
                             Calc.Int(args[2],1,4), Calc.Int(args[3],0,65535), Calc.Int(args[4],1,2000))));
                         break;
                     case "inspect": case "convert": ProcessImage(args); break;
+                    case "step":
+                        if(args.Length<4 || args.Length>6)throw new FormatException(Usage);
+                        var analysis=AnalysisInput.Open(args[1]);
+                        var samples=args.Length==6?analysis.Clock.DevicePlot(Calc.Int(args[5],1,analysis.Clock.Segments)):analysis.Data;
+                        var edges=StepResponse.Find(samples,Array.IndexOf(analysis.Names,args[2]),
+                            Array.IndexOf(analysis.Names,args[3]),args.Length>=5?Calc.Int(args[4],1,50):2);
+                        if(edges.Length==0)throw new FormatException("没有检测到指令变化。");
+                        Console.WriteLine(StepResponse.Header);
+                        foreach(var edge in edges)Console.WriteLine(edge.Row());
+                        break;
+                    case "timing":
+                        if(args.Length<2 || args.Length>3 || args.Length==3 && !args[2].EndsWith(".csv",StringComparison.OrdinalIgnoreCase))
+                            throw new FormatException(Usage);
+                        var time=AnalysisInput.Open(args[1]).Clock;
+                        if(time.Rows.Count==0)throw new FormatException("没有设备时间戳。");
+                        Console.WriteLine("ROWS="+time.Rows.Count+" SEGMENTS="+time.Segments+" MISSING="+time.Lost+
+                            " REPEATED="+time.Repeated+" REORDERED="+time.Old+" IRREGULAR="+time.Irregular+" WRAPS="+time.Wraps);
+                        Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                            "INTERVALS={0} MEDIAN_MS={1:G7} DEVICE_SD_MS={2:G7} PC_SD_MS={3:G7}",
+                            time.IntervalCount,time.Nominal,time.DeviceDeviation,time.PcDeviation));
+                        if(args.Length==3) SafeFile.Text(args[2],time.WriteCsv,true);
+                        break;
                     case "events":
                         if(args.Length<2 || args.Length>5) throw new FormatException(Usage);
                         var log=LogTrace.Parse(Capture.Open(args[1]));

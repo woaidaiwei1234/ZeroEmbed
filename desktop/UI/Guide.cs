@@ -36,7 +36,7 @@ namespace ZeroEmbed {
             var head = U.Grid("*", "* a");
             head.Put(U.Heading("chip", "让自己的板子发出曲线", 17));
             head.Put(U.Btn("复制代码", () => Copy(code), "ghost", "copy"), 0, 1);
-            var port = U.Stack(head, U.Note("把 firmware/src 加入工程，实现 uart_write。按固定间隔调用 report 输出整数，或用 report_named 输出带名称的定点数。").Space(0, 7),
+            var port = U.Stack(head, U.Note("把 firmware/src 加入工程，实现 uart_write。按固定间隔调用 report 输出整数，用 report_named 输出定点数，或用 report_timed 加入序号与采样时刻。").Space(0, 7),
                 codeBox.Space(0, 13),
                 U.Note("按 F2 选择串口。配套 Arduino 示例使用 115200、8N1。每行 1 到 8 路数值，逗号分隔，末尾换行。通道数或名称改变时会重新绘图。").Space(0, 12),
                 Example("24.5,6,110", "无名通道"),

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ZeroEmbed VERSION 1.2.0 LANGUAGES C)
+project(ZeroEmbed VERSION 1.3.0 LANGUAGES C)
 add_library(zeroembed STATIC src/zeroembed.c src/ze_protocol.c src/ze_node.c)
 target_include_directories(zeroembed PUBLIC src)
 target_compile_features(zeroembed PUBLIC c_std_99)

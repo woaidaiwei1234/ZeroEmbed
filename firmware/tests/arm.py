@@ -101,6 +101,10 @@ expected = b"temp_C:-0.05,bat_V:3.300,rpm:-2147483648\n"
 assert invoke("ze_named_csv", dest, len(expected), storage, 3) == 0
 assert invoke("ze_named_csv", dest, len(expected) + 1, storage, 3) == len(expected)
 assert cpu.mem_read(dest, len(expected) + 1) == expected + b"\0"
+expected = b"@4294967295,7|" + expected
+assert invoke("ze_timed_csv", dest, len(expected), 0xffffffff, 7, storage, 3) == 0
+assert invoke("ze_timed_csv", dest, len(expected) + 1, 0xffffffff, 7, storage, 3) == len(expected)
+assert cpu.mem_read(dest, len(expected) + 1) == expected + b"\0"
 
 def frame(body):
     return body + Crc16Modbus.calcbytes(body, byteorder='little')

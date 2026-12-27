@@ -129,7 +129,8 @@ namespace ZeroEmbed {
                     "F2 选择连接，Ctrl+1 返回波形，Ctrl+S 保存当前采集。",
                     "打开配置仅预览，应用后按 F2 手动连接。Ctrl+9 返回此页。",
                     "离线检查不会发送指令。在线运行需先确认清单，切换页面会取消余下步骤。",
-                    "仅分析接收方向的完整日志行。可截取选中事件周围的双向原始数据。"
+                    "仅分析接收方向的完整日志行。可截取选中事件周围的双向原始数据。",
+                    "按指令跳变对齐。检查指令与反馈是否同量纲，时序表保留电脑收包时间。"
                 };
                 message.Text = hints[Math.Max(active, 0)];
                 message.SetResourceReference(TextBlock.ForegroundProperty, "Muted");

@@ -202,11 +202,13 @@ namespace ZeroEmbed {
             var result = new RecordingSeries();
             var parser = new Telemetry(protocol);
             string[] layout = null;
+            bool timed=false;
             parser.Parsed += (sample, names) => {
                 if (layout == null) {
                     layout = names;
-                    output.WriteLine("ms," + string.Join(",", WaveCsv.Headers(names, names.Length)));
-                } else if (!layout.SequenceEqual(names))
+                    timed=sample.Seq.HasValue;
+                    Telemetry.WriteHeader(output,sample,names);
+                } else if (timed!=sample.Seq.HasValue || !layout.SequenceEqual(names))
                     throw new FormatException("通道发生改变，请分开导出不同布局的记录。");
                 Telemetry.WriteRow(output, sample);
                 ++result.Rows;

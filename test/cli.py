@@ -20,6 +20,22 @@ def cli(*args, expect=0):
 
 
 class Console(unittest.TestCase):
+    def test_step_and_timing(self):
+        input_a = sample.with_name("fan-step.csv")
+        input_b = sample.with_name("fan-timed.csv")
+        self.assertIn(",27.44,2150,", cli("step", input_a, "cmd_pct", "speed_pct"))
+        self.assertIn(",27.44,1500,", cli("step", input_a, "cmd_pct", "speed_pct", 5))
+        self.assertIn(",4.28,", cli("step", input_b, "cmd_pct", "speed_pct", 2, 1))
+        cli("step", input_a, "cmd_pct", "cmd_pct", expect=2)
+        cli("timing", input_a, expect=2)
+        with tempfile.TemporaryDirectory() as temp:
+            csv = Path(temp) / "clock.csv"
+            summary = cli("timing", input_b, csv)
+            self.assertIn("MISSING=1", summary)
+            self.assertIn("REPEATED=1", summary)
+            self.assertEqual(162, len(csv.read_text("utf-8-sig").splitlines()))
+            cli("timing", input_b, csv, expect=1)
+
     def test_frame_series(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "frames.csv"

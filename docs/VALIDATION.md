@@ -4,13 +4,13 @@
 
 ## Windows 便携包
 
-运行调试台只需 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。GUI 和 CLI 使用系统 Framework 编译器。首次构建 GUI 时，[Restore.cs](../tools/Restore.cs) 通过 HTTPS 下载 MaterialDesignThemes 5.4.0、MaterialDesignColors 5.4.0 和 Microsoft.Xaml.Behaviors.Wpf 1.1.142，无需另装 NuGet CLI。会核对每个包的 SHA-512 和 net462 DLL 的 SHA-256。后续优先使用 `build/` 中已验证的 DLL，其次使用 `build/nuget/` 中的包。`.\build.cmd cli` 和 `.\build.cmd core` 无需这些组件。完整打包还需 Visual Studio 2022 的 C++ 生成工具、Windows SDK、CMake 和 Python 3。1.2.0 的本地打包环境使用 Python 3.13。
+运行调试台只需 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。GUI 和 CLI 使用系统 Framework 编译器。首次构建 GUI 时，[Restore.cs](../tools/Restore.cs) 通过 HTTPS 下载 MaterialDesignThemes 5.4.0、MaterialDesignColors 5.4.0 和 Microsoft.Xaml.Behaviors.Wpf 1.1.142，无需另装 NuGet CLI。会核对每个包的 SHA-512 和 net462 DLL 的 SHA-256。后续优先使用 `build/` 中已验证的 DLL，其次使用 `build/nuget/` 中的包。`.\build.cmd cli` 和 `.\build.cmd core` 无需这些组件。完整打包还需 Visual Studio 2022 的 C++ 生成工具、Windows SDK、CMake 和 Python 3。1.3.0 的本地打包环境使用 Python 3.13。
 
 ```powershell
 .\build.cmd quick
 .\build.cmd
 python tools/release.py --check
-python tools/release.py --out dist/1.2.0
+python tools/release.py --out dist/1.3.0
 ```
 
 - `quick` 构建 `build\ZeroEmbed.exe`、`build\ze.exe` 及 GUI 运行库。无参数运行 `build.cmd` 会执行核心、WPF 和成品检查。单独运行时，若未设置 `ZE_NODE`，核心测试会略过外部 C 节点联调。
@@ -20,10 +20,10 @@ python tools/release.py --out dist/1.2.0
 
 ### 核对发布文件
 
-下载两个 ZIP 和 `SHA256SUMS.txt` 到同一个新目录，PowerShell 中可逐项比对。只下载其中一个时，直接运行 `Get-FileHash .\ZeroEmbed-1.2.0-win-x64.zip -Algorithm SHA256` 并对照对应行即可。校验和用于发现文件差异，本版本未做 Authenticode 签名。
+下载两个 ZIP 和 `SHA256SUMS.txt` 到同一个新目录，PowerShell 中可逐项比对。只下载其中一个时，直接运行 `Get-FileHash .\ZeroEmbed-1.3.0-win-x64.zip -Algorithm SHA256` 并对照对应行即可。校验和用于发现文件差异，本版本未做 Authenticode 签名。
 
 ```powershell
-$files = "ZeroEmbed-1.2.0-win-x64.zip", "ZeroEmbed-1.2.0-C99.zip"
+$files = "ZeroEmbed-1.3.0-win-x64.zip", "ZeroEmbed-1.3.0-C99.zip"
 $sums = Get-Content -LiteralPath .\SHA256SUMS.txt
 foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -32,7 +32,7 @@ foreach ($file in $files) {
 }
 ```
 
-### 1.2.0 的测试范围
+### 1.3.0 的测试范围
 
 | 层次 | 覆盖内容 |
 | --- | --- |

@@ -59,6 +59,12 @@ typedef struct {
 } ze_channel;
 size_t ze_named_csv(char *out, size_t capacity, const ze_channel *channels, size_t count);
 
+/* Prefix the named line with "@sequence,sampled_ms|". Both counters are
+ * unsigned and wrap at 2^32. Record sampled_ms at acquisition, not at TX.
+ * Returns byte count excluding NUL, or 0 on error. Never transmit on error. */
+size_t ze_timed_csv(char *out, size_t capacity, uint32_t sequence, uint32_t sampled_ms,
+                    const ze_channel *channels, size_t count);
+
 uint16_t ze_crc16_modbus(const uint8_t *data, size_t length);
 uint16_t ze_crc16_ccitt_false(const uint8_t *data, size_t length);
 uint32_t ze_crc32(const uint8_t *data, size_t length); /* ISO-HDLC */

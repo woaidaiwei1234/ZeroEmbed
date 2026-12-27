@@ -23,7 +23,7 @@ namespace ZeroEmbed.Tests {
                     Flush();
                     Check(window.ActualHeight <= size.Height + 1 && window.ActualWidth <= size.Width + 1,
                         "Window exceeds the available work area");
-                    for (int i = 0; i < 11; ++i) {
+                    for (int i = 0; i < 12; ++i) {
                         Click("Nav" + i);
                         AssertControlsFit(window);
                         if (size.Width == 900) Shot("min-" + i);
@@ -48,7 +48,7 @@ namespace ZeroEmbed.Tests {
                 Click("Theme");
                 window.Width = 960;
                 window.Height = 640;
-                for (int i = 0; i < 11; ++i) {
+                for (int i = 0; i < 12; ++i) {
                     Click("Nav" + i);
                     AssertControlsFit(window);
                     Check(Visual<MaterialDesignThemes.Wpf.Card>(window), "Page missing Material surface " + i);

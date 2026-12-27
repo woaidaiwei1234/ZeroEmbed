@@ -150,3 +150,24 @@ size_t ze_named_csv(char *out, size_t capacity, const ze_channel *channels, size
     out[pos] = '\0';
     return pos;
 }
+
+size_t ze_timed_csv(char *out, size_t capacity, uint32_t sequence, uint32_t sampled_ms,
+                    const ze_channel *channels, size_t count) {
+    size_t pos = 1, i, payload;
+    if (!out || !capacity) return 0;
+    out[0] = '@';
+    for (i = 0; i < 2; ++i) {
+        char digits[10];
+        size_t n = 0;
+        uint32_t value = i ? sampled_ms : sequence;
+        do {
+            digits[n++] = (char)('0' + value % 10u);
+            value /= 10u;
+        } while (value);
+        if (capacity - pos <= n) return 0;
+        while (n) out[pos++] = digits[--n];
+        out[pos++] = i ? '|' : ',';
+    }
+    payload = ze_named_csv(out + pos, capacity - pos, channels, count);
+    return payload ? pos + payload : 0;
+}

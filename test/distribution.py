@@ -15,8 +15,8 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 folder = Path(sys.argv[1]).resolve()
-win = "ZeroEmbed-1.2.0-win-x64"
-library = "ZeroEmbed-1.2.0-C99"
+win = "ZeroEmbed-1.3.0-win-x64"
+library = "ZeroEmbed-1.3.0-C99"
 portable = folder / (win + ".zip")
 board = folder / (library + ".zip")
 
@@ -77,6 +77,8 @@ class Distribution(unittest.TestCase):
             run(app / "ze.exe", "series", "samples/sensor.zcap", "../sensor.csv",
                 "--profile", "samples/sensor.zeprofile", cwd=app)
             run(app / "ze.exe", "test", "samples/bench.zcap", "samples/node.zetest", cwd=app)
+            run(app / "ze.exe", "step", "samples/fan-step.csv", "cmd_pct", "speed_pct", cwd=app)
+            run(app / "ze.exe", "timing", "samples/fan-timed.csv", cwd=app)
             run(app / "ze.exe", "events", "samples/events.zcap", "ERROR", "motor", cwd=app)
             points = (Path(temp) / "samples.csv").read_text("utf-8-sig").splitlines()
             self.assertEqual(202, len(points))
@@ -87,7 +89,7 @@ class Distribution(unittest.TestCase):
             src = self.extract(board, temp, "ZeroEmbed")
             self.assertFalse(list(src.rglob("*.exe")))
             self.assertFalse(list(src.rglob("*.dll")))
-            self.assertIn("version=1.2.0", (src / "library.properties").read_text("utf-8"))
+            self.assertIn("version=1.3.0", (src / "library.properties").read_text("utf-8"))
             for folder_name in ("src", "examples", "tests"):
                 original = root / "firmware" / folder_name
                 for p in original.rglob("*"):

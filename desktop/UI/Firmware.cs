@@ -80,11 +80,11 @@ namespace ZeroEmbed {
             overview.Put(map.Space(0, 10), 2);
             layoutNote = U.Note("绿色为数据，灰色为空洞，橙线为预览起点。点地址条跳转，也可拖入一个 BIN 或 Intel HEX 文件。", "Muted", 12);
             overview.Put(layoutNote.Space(0, 8), 3);
-            page.Put(U.Box(overview, "Panel", 18));
+            page.Put(U.Card(overview, "Panel", 18));
             var split = page.Put(U.Grid("*", "* 14 320"), 2);
             var preview = U.Grid("a * a", "*");
             var head = U.Grid("*", "* a");
-            head.Put(U.Text("字节预览", 16, "Ink", true));
+            head.Put(U.Heading("code", "字节预览", 16));
             jump = U.Input("0x08000000").Id("Jump");
             jump.Width = 122;
             var go = U.Btn("定位", Locate).Id("Go");
@@ -103,7 +103,7 @@ namespace ZeroEmbed {
             preview.Put(dump.Space(0, 12), 1);
             imageNotice = U.Note("", "Muted", 12).Id("ImageNotice");
             preview.Put(imageNotice.Space(0, 8), 2);
-            split.Put(U.Box(preview, "Panel", 17));
+            split.Put(U.Card(preview, "Panel", 17));
             var address = U.Grid("*", "* 7 a");
             baseAddress = U.Input("0x00000000").Id("BaseAddress");
             changeBase = U.Btn("应用地址", ChangeAddress).Id("ChangeBase");
@@ -131,10 +131,10 @@ namespace ZeroEmbed {
             outputs.Put(exportHex, 0, 2);
             outputs.Put(exportC, 0, 4);
             var side = U.Stack(U.Field("BIN 基址", address), fillRow.Space(0, 14), U.Rule().Space(0, 15, 0, 13),
-                U.Text("展平后的 BIN 校验", 15, "Ink", true), crc.Space(0, 12), checksum.Space(0, 6), digest.Space(0, 3),
-                U.Rule().Space(0, 15, 0, 14), U.Text("导出新文件", 15, "Ink", true), outputs.Space(0, 12),
+                U.Heading("success", "展平后的 BIN 校验", 15), crc.Space(0, 12), checksum.Space(0, 6), digest.Space(0, 3),
+                U.Rule().Space(0, 15, 0, 14), U.Heading("save", "导出新文件", 15), outputs.Space(0, 12),
                 U.Note("BIN 和 C 数组会填充空洞。HEX 保留稀疏地址与原启动地址记录。仅做文件转换。", "Muted", 12).Space(0, 12));
-            split.Put(U.Box(U.Scroll(side), "Panel", 18), 0, 2);
+            split.Put(U.Card(U.Scroll(side), "Panel", 18), 0, 2);
             fill.SelectionChanged += (s,e) => { if (!changing && loadedImage != null && !imageBusy) RebuildImage(); };
             baseAddress.TextChanged += (s,e) => {
                 if (changing || !rawFile) return;

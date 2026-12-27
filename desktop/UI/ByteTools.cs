@@ -22,7 +22,7 @@ namespace ZeroEmbed {
             var form = U.Grid("a * a a 1 a * a", "*");
             var inputHead = U.Grid("*", "* a");
             inputKind = U.Choice(0, 115, "HEX", "UTF-8 文本", "Base64").Id("InputKind");
-            inputHead.Put(U.Text("输入数据", 16, "Ink", true));
+            inputHead.Put(U.Heading("code", "输入数据", 16));
             inputHead.Put(inputKind, 0, 1);
             form.Put(inputHead);
             byteInput = U.Area("01 03 00 00 00 02", false, 196608).Id("ByteInput").Hint("HEX 接受连续字节、空格、逗号和 0x 前缀");
@@ -37,17 +37,17 @@ namespace ZeroEmbed {
             form.Put(U.Rule(), 4);
             var outputHead = U.Grid("*", "* a");
             outputKind = U.Choice(3, 115, "HEX", "UTF-8 文本", "Base64", "C 数组").Id("OutputKind");
-            outputHead.Put(U.Text("转换结果", 16, "Ink", true));
+            outputHead.Put(U.Heading("arrow", "转换结果", 16));
             outputHead.Put(outputKind, 0, 1);
             form.Put(outputHead.Space(0, 15, 0, 10), 5);
             byteOutput = U.Area("", true, 450000).Id("ByteOutput");
             form.Put(byteOutput, 6);
             copyOutput = U.Btn("复制结果", () => Copy(converted), "std", "copy");
             form.Put(U.Line(copyOutput, U.Btn("载入示例", () => InspectBytes(Bytes.ParseHex("01 03 00 00 00 02")), "ghost").Space(8)).Space(0, 12), 7);
-            page.Put(U.Box(form, "Panel", 20));
+            page.Put(U.Card(form, "Panel", 20));
             var right = U.Grid("a 14 *", "*");
             var results = U.Grid("a a a", "*");
-            results.Put(U.Text("校验值", 16, "Ink", true));
+            results.Put(U.Heading("success", "校验值", 16));
             var table = new UniformGrid { Columns = 2 };
             string[] caption = { "CRC-16/MODBUS", "CRC-16/CCITT-FALSE", "CRC-16/XMODEM",
                 "CRC-32/ISO-HDLC", "CRC-8/SMBUS", "CRC-8/MAXIM", "SUM8", "XOR8", "LRC8" };
@@ -67,11 +67,11 @@ namespace ZeroEmbed {
             }
             results.Put(table.Space(0, 10), 1);
             results.Put(U.Note("点击数值可复制。计算包含输入区的全部字节。", "Muted", 12).Space(0, 8), 2);
-            right.Put(U.Box(results, "Panel", 18));
+            right.Put(U.Card(results, "Panel", 18));
             var decoderPanel = U.Grid("a * a", "*");
             order = U.Choice(0, 146, "大端  ABCD", "小端  DCBA", "交换字  CDAB", "交换字节  BADC").Id("Order");
             var numHead = U.Grid("*", "* a");
-            numHead.Put(U.Text("数值解读", 16, "Ink", true));
+            numHead.Put(U.Heading("chip", "数值解读", 16));
             numHead.Put(order, 0, 1);
             decoderPanel.Put(numHead);
             numbers = U.Area("", true).Id("Numbers");
@@ -81,7 +81,7 @@ namespace ZeroEmbed {
             numFoot.Put(U.Text("取开头 1 / 2 / 4 字节", 12, "Muted"));
             numFoot.Put(bytesToBits, 0, 1);
             decoderPanel.Put(numFoot, 2);
-            right.Put(U.Box(decoderPanel, "Panel", 18), 2);
+            right.Put(U.Card(decoderPanel, "Panel", 18), 2);
             page.Put(right, 0, 2);
             byteInput.TextChanged += (s,e) => ReadInput();
             inputKind.SelectionChanged += (s,e) => ReadInput();

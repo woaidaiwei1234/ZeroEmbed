@@ -52,7 +52,7 @@ namespace ZeroEmbed {
             top.Put(bits, 2);
             var lower = U.Grid("*", "1.1* 14 *");
             var field = U.Grid("a a a a", "*");
-            field.Put(U.Text("修改位域", 16, "Ink", true));
+            field.Put(U.Heading("chip", "修改位域", 16));
             var selectors = U.Grid("*", "* 10 * 10 1.4* 10 a");
             fieldHigh = U.Input("7").Id("BitHigh");
             fieldLow = U.Input("4").Id("BitLow");
@@ -75,9 +75,9 @@ namespace ZeroEmbed {
             preview.Put(copySnippet, 0, 1);
             preview.Put(snippet.Space(0, 5), 1, 0, 2);
             field.Put(preview.Space(0, 9), 3);
-            lower.Put(U.Box(field, "Panel", 20));
+            lower.Put(U.Card(field, "Panel", 20));
 
-            var bytes = U.Stack(U.Text("按线序查看", 16, "Ink", true),
+            var bytes = U.Stack(U.Heading("links", "按线序查看", 16),
                 U.Note("显示当前值的实际字节顺序。点击下方按钮可继续换算和校验。").Space(0, 10));
             little = U.Btn("检查字节", () => InspectBytes(Bits.Wire(currentValue, WidthBits, true)), "ghost", "arrow").Id("Little");
             big = U.Btn("检查字节", () => InspectBytes(Bits.Wire(currentValue, WidthBits, false)), "ghost", "arrow").Id("Big");
@@ -86,14 +86,14 @@ namespace ZeroEmbed {
             bytes.Children.Add(WireRow("大端序   MSB 先发", wordNetwork, big));
             bytes.Children.Add(WireRow("小端序   LSB 先发", wordNative, little));
             bytes.Children.Add(U.Note("位号下方高亮块表示 1。带颜色的位号属于所选位域。支持十进制、0x 和 0b 前缀。", "Muted", 12).Space(0, 17));
-            lower.Put(U.Box(bytes, "Panel", 20), 0, 2);
+            lower.Put(U.Card(bytes, "Panel", 20), 0, 2);
 
             word.TextChanged += (s,e) => RefreshWord();
             wordWidth.SelectionChanged += (s,e) => RefreshWord();
             foreach (var b in new[] {fieldLow, fieldHigh, fieldValue})
                 b.TextChanged += (s,e) => RefreshWord();
             RefreshWord();
-            return U.Scroll(U.Stack(U.Box(top, "Panel", 20), lower.Space(0, 14)));
+            return U.Scroll(U.Stack(U.Card(top, "Panel", 20), lower.Space(0, 14)));
         }
         static Border WireRow(string label, TextBlock data, Button button) {
             var row = U.Grid("a a", "* a");

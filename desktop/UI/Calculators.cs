@@ -63,7 +63,7 @@ namespace ZeroEmbed {
                 calcTabs[i] = b;
                 tabsRow.Children.Add(b.Space(2, 0, 2));
             }
-            page.Put(U.Box(tabsRow, "Panel", 6));
+            page.Put(U.Card(tabsRow, "Panel", 6));
             var split = page.Put(U.Grid("*", ".85* 14 1.3*"), 2);
             calcHeading = U.Text("", 18, "Ink", true);
             parametersPanel = U.Stack();
@@ -72,18 +72,18 @@ namespace ZeroEmbed {
             titleRow.Put(U.Btn("恢复示例", () => { calcValues[sheet] = Defaults[sheet].Split(' '); ShowSheet(sheet); }, "ghost", "refresh"), 0, 1);
             caution = U.Note("");
             var left = U.Stack(titleRow, parametersPanel.Space(0, 15), U.Rule().Space(0, 22, 0, 15), caution);
-            split.Put(U.Box(U.Scroll(left), "Panel", 22));
+            split.Put(U.Card(U.Scroll(left), "Panel", 22));
             answerLabel = U.Text("", 14, "#B8D3DC");
             mainValue = U.Text("", 34, "#66E6C5", true, true).Id("CalcValue");
             sketch = new InstrumentSketch { Height = 140 };
-            var board = U.Box(U.Stack(answerLabel, mainValue.Space(0, 6), sketch.Space(0, 5)), "#0D2232", 21, 10, false);
+            var board = U.Card(U.Stack(answerLabel, mainValue.Space(0, 6), sketch.Space(0, 5)), "#141C30", 21);
             calcDetails = U.Note("", "Ink", 15).Id("CalcDetails");
             var row = U.Grid("*", "* a");
-            row.Put(U.Text("换算明细", 16, "Ink", true));
+            row.Put(U.Heading("calc", "换算明细", 16));
             copyCalc = U.Btn("复制结果", CopyCalculation, "ghost", "copy").Id("CopyCalc");
             row.Put(copyCalc, 0, 1);
             expression = U.Note("", "Muted", 14);
-            split.Put(U.Scroll(U.Stack(board, U.Box(U.Stack(row, calcDetails.Space(0, 9),
+            split.Put(U.Scroll(U.Stack(board, U.Card(U.Stack(row, calcDetails.Space(0, 9),
                 U.Rule().Space(0, 17, 0, 14), expression), "Panel", 19).Space(0, 14))), 0, 2);
             ShowSheet(0);
             return page;

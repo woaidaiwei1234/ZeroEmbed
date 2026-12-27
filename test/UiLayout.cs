@@ -45,6 +45,15 @@ namespace ZeroEmbed.Tests {
                         }
                     }
                 }
+                Click("Theme");
+                window.Width = 960;
+                window.Height = 640;
+                for (int i = 0; i < 8; ++i) {
+                    Click("Nav" + i);
+                    AssertControlsFit(window);
+                    Check(Visual<MaterialDesignThemes.Wpf.Card>(window), "Page missing Material surface " + i);
+                    Shot("dark-" + i);
+                }
             });
         }
     }

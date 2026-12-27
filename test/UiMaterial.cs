@@ -18,6 +18,11 @@ namespace ZeroEmbed.Tests {
                 Check(Visual<Md.PackIcon>(Get<Button>("Send")), "Material icons missing");
                 Check(Visual<Md.Ripple>(Get<Button>("Send")), "Button does not use Material template");
                 Check(Visual<Md.Card>(window), "Missing Material cards");
+                var filter = Get<TextBox>("Filter");
+                filter.Text = "42";
+                Flush();
+                Check(filter.GetRectFromCharacterIndex(0).X >= 28, "Search icon overlaps the filter text");
+                filter.Clear();
                 Check(Application.Current.Resources.MergedDictionaries.OfType<Md.CustomColorTheme>().Any());
                 var before = Get<Button>("Nav0").Background;
                 Click("Theme");

@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Globalization;
 
 namespace ZeroEmbed.Tests {
     static partial class Tests {
@@ -111,6 +113,36 @@ namespace ZeroEmbed.Tests {
             var stats = RecordingSeries.Csv(samples, TextWriter.Null);
             Eq(70000L, stats.Rows);
             Eq(0L, stats.Skipped);
+        }
+        static void TestRecordingSimulatedDay() {
+            RecordingFolder(first => {
+                const int seconds = 24 * 60 * 60;
+                using (var trace = new DiskRecording(first, "serial")) {
+                    for (int i = 0; i <= seconds; ++i) {
+                        // Accelerated timestamps. Bound the producer's lead so the test
+                        // exercises long sessions independently of the CI runner's disk.
+                        if (i % 12000 == 0)
+                            Check(SpinWait.SpinUntil(() => trace.Count == i || trace.Finished, 10000));
+                        string line = "sec:" + i.ToString(CultureInfo.InvariantCulture) + ",bat_V:3.300\n";
+                        Check(trace.TryWrite(new Packet(i * 1000L, true, Bytes.Text(line))));
+                    }
+                    trace.Finish();
+                    Eq(null, trace.Error);
+                    Eq(8, trace.Part);
+                    Eq(seconds + 1L, trace.Count);
+                }
+                string csv = Path.ChangeExtension(first, ".csv");
+                var result = RecordingSeries.Export(first, csv);
+                Eq(0L, result.Skipped);
+                Eq(seconds + 1L, result.Rows);
+                using (var input = File.OpenText(csv)) {
+                    Eq("ms,sec,bat_V", input.ReadLine());
+                    for (int i = 0; i <= seconds; ++i)
+                        Eq(string.Format(CultureInfo.InvariantCulture, "{0},{1},3.3", i * 1000L, i), input.ReadLine());
+                    Eq(null, input.ReadLine());
+                }
+                Console.WriteLine("Simulated timeline: 24 hours, 8 capture volumes, 86401 rows compared");
+            });
         }
     }
 }

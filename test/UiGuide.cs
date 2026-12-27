@@ -8,6 +8,7 @@ namespace ZeroEmbed.Tests {
                 Click("Nav7");
                 string sample = Get<TextBox>("SampleCode").Text;
                 Check(sample.Length > 64);
+                Check(sample.Contains("ze_named_csv") && sample.Contains("report_named"));
                 if (Environment.GetEnvironmentVariable("ZE_SHOTS") != null) {
                     Directory.CreateDirectory("build/checks");
                     File.WriteAllText("build/checks/guide.c", sample);

@@ -101,6 +101,9 @@ namespace ZeroEmbed {
             note.LineHeight = Math.Ceiling(size * 1.7);
             return note;
         }
+        public static StackPanel Heading(string icon, string title, double size = 16) {
+            return Line(Icon(icon, "Accent", 20), Text(title, size, "Ink", true).Space(8));
+        }
         public static Border Box(UIElement child, string background = "Panel", double inset = 16, double radius = 10, bool stroke = true) {
             var box = new Border { Child = child, CornerRadius = new CornerRadius(radius), Padding = new Thickness(inset),
                 BorderThickness = new Thickness(stroke ? 1 : 0) };

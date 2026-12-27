@@ -25,7 +25,7 @@ source = (
     "tests/core.c", "tests/node.c", "tests/loopback.py", "tests/uno.cjs", "tests/arm.py",
 )
 resources = ("docs/GUIDE.md", "samples/bench.zcap", "samples/node.zecmd", "samples/layout.hex",
-             "THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt")
+             "samples/fan-step.csv", "THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt")
 ui = ("MaterialDesignThemes.Wpf.dll", "MaterialDesignColors.dll", "Microsoft.Xaml.Behaviors.dll")
 
 

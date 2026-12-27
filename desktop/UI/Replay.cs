@@ -164,7 +164,7 @@ namespace ZeroEmbed {
             replayPlot = new Telemetry();
             replayScope.Reset();
             scrub.Maximum = packets.Length;
-            frames.ItemsSource = packets.Select(p => new LogRow(p, true)).ToArray();
+            frames.ItemsSource = packets.Select(p => new LogRow(p, replayOrigin != "csv")).ToArray();
             replayName.Text = label + "    /    " + packets.Length.ToString("N0") + " 条";
             replayName.ToolTip = label;
             seeking = false;

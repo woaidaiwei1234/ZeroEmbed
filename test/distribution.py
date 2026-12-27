@@ -63,7 +63,7 @@ class Distribution(unittest.TestCase):
                 self.assertEqual((app / license_file).read_bytes(), (root / license_file).read_bytes())
             self.assertEqual({"ZeroEmbed.exe", "ze.exe", "ZeroNode.exe"},
                              {p.name for p in app.rglob("*.exe")})
-            for file in ("START-HERE.txt", "docs/GUIDE.md", "firmware/src/zeroembed.h",
+            for file in ("START-HERE.txt", "docs/GUIDE.md", "samples/fan-step.csv", "firmware/src/zeroembed.h",
                          "firmware/examples/SerialNode/SerialNode.ino", "samples/node.zecmd"):
                 self.assertTrue((app / file).is_file(), file)
             # WPF resolves loose XAML from the host's application base. Use the

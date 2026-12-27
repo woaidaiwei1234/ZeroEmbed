@@ -71,6 +71,7 @@ namespace ZeroEmbed.Tests {
                 var rows = Get<ListBox>("Log").Items.Cast<LogRow>().ToArray();
                 for (int i = 1; i < rows.Length; ++i)
                     Eq(40L, rows[i].Packet.Ms - rows[i - 1].Packet.Ms);
+                Click("Send");
                 Shot("workbench");
                 Click("Theme");
                 Shot("workbench-night");

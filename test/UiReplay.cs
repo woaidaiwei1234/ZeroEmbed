@@ -4,6 +4,21 @@ using System.Windows.Controls;
 
 namespace ZeroEmbed.Tests {
     static partial class Tests {
+        static void TestUiReplayFanStep() {
+            OnBench(delegate {
+                Click("Nav1");
+                window.LoadReplay(System.IO.Path.GetFullPath("samples/fan-step.csv"));
+                Await(() => Get<Button>("OpenReplay").IsEnabled);
+                Click("ReplayFit");
+                var view = Get<Scope>("ReplayScope");
+                Eq(161, view.Window.Count);
+                Eq(0L, view.Window.Start);
+                Eq(8000L, view.Window.End);
+                Check(view.Window.Stats[1].Max > 85);
+                Check(((LogRow)Get<ListBox>("Frames").Items[0]).Body.Contains("cmd_pct:25"));
+                Shot("fan-step");
+            });
+        }
         static void TestUiReplayCsv() {
             OnBench(delegate {
                 Click("Nav1");

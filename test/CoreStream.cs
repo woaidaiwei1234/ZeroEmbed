@@ -4,6 +4,27 @@ using System.Linq;
 
 namespace ZeroEmbed.Tests {
     static partial class Tests {
+        static void TestTelemetryFieldSpacing() {
+            var data = new Telemetry();
+            string[] rows = {
+                "温度 : 21.5\tRPM= 1200", "温度:\t-3.1  RPM = 900",
+                "温度 = 11; RPM: 0", "温度: -1.2e+1 , RPM : 100"
+            };
+            for (int i = 0; i < rows.Length; ++i)
+                foreach (byte one in Bytes.Text(rows[i] + "\r\n")) data.Feed(40 * i, new[] { one });
+            Eq(4, data.Count);
+            Eq(0L, data.Skipped);
+            Eq("温度", data.Names[0]);
+            Eq("RPM", data.Names[1]);
+            Near(-12, data.Snapshot()[3].Values[0]);
+            data.Feed(200, Bytes.Text("温度 = 1 RPM: \n温度:2,3\n1;2,3\n1;;3\n温度= 4 温度=5\nOK 4\n"));
+            Eq(6L, data.Skipped);
+            Eq(4, data.Count);
+            data.Feed(240, Bytes.Text("1.1;2;3\n"));
+            Eq(1, data.Count);
+            Eq(3, data.Names.Length);
+            Near(1.1, data.Snapshot()[0].Values[0]);
+        }
         static void TestTelemetrySplitUtf8() {
             var plot = new Telemetry();
             byte[] input = Bytes.Text("温度:24.5,电流=-1e-2\r\n温度:25,电流=+8\n");

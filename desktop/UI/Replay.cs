@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -14,10 +15,10 @@ namespace ZeroEmbed {
         string replayOrigin;
         Scope replayScope;
         Telemetry replayPlot;
-        TextBlock replayName, timeReadout;
+        TextBlock replayName, timeReadout, frameKind;
         ListBox frames;
         ComboBox speed;
-        Button play, prev, next, rewind, frameInspect, saveReplay, replayCsv;
+        Button play, prev, next, rewind, frameInspect, saveReplay, replayCsv, openReplay, recapture;
         Slider scrub;
         bool playing, seeking;
         long playStart;
@@ -27,12 +28,14 @@ namespace ZeroEmbed {
         FrameworkElement ReplayView() {
             var page = U.Grid("a 12 1.05* 12 *", "*");
             var top = U.Grid("*", "* a");
-            replayName = U.Text("尚未载入记录", 14, "Ink", true);
+            replayName = U.Text("尚未载入记录", 14, "Ink", true).Id("ReplayName");
             top.Put(replayName.Space(2, 0, 10));
-            saveReplay = U.Btn("另存", () => WriteCapture(playback.Records, replayOrigin), "std", "save");
+            saveReplay = U.Btn("另存", () => WriteCapture(playback.Records, replayOrigin), "std", "save").Id("ReplaySave");
             replayCsv = U.Btn("导出 CSV", ExportReplayCsv);
-            top.Put(U.Line(U.Btn("取当前记录", TakeSnapshot, "std", "refresh").Id("Recapture"),
-                saveReplay.Space(8), replayCsv.Space(8), U.Btn("打开记录", OpenCapture, "main", "folder").Space(8)), 0, 1);
+            recapture = U.Btn("取当前记录", TakeSnapshot, "std", "refresh").Id("Recapture");
+            openReplay = U.Btn("打开记录", OpenCapture, "main", "folder").Id("OpenReplay")
+                .Hint("打开或拖入 .zcap 会话或首列为 ms 的波形 CSV");
+            top.Put(U.Line(recapture, saveReplay.Space(8), replayCsv.Space(8), openReplay.Space(8)), 0, 1);
             page.Put(top);
             var display = U.Grid("* a", "*");
             replayScope = new Scope { Seconds = 5 };
@@ -60,7 +63,8 @@ namespace ZeroEmbed {
             page.Put(U.Box(display, "#0D2232", 0, 10, false), 2);
             var table = U.Grid("a 1 *", "*");
             var tools = U.Grid("*", "* a");
-            tools.Put(U.Line(U.Text("原始记录", 16, "Ink", true), U.Pill("只读回放").Space(10)));
+            frameKind = U.Text("原始记录", 16, "Ink", true).Id("FrameKind");
+            tools.Put(U.Line(frameKind, U.Pill("只读回放").Space(10)));
             frameInspect = U.Btn("检查字节", () => InspectSelected(frames), "ghost", "code").Id("FrameToBytes");
             tools.Put(U.Line(U.Btn("复制 HEX", () => CopySelected(frames), "ghost", "copy"), frameInspect.Space(6)), 0, 1);
             table.Put(tools.Space(17, 7, 13, 7));
@@ -70,11 +74,23 @@ namespace ZeroEmbed {
             frames.MouseDoubleClick += (s,e) => InspectSelected(frames);
             table.Put(WholeRows(frames).Space(10, 3, 6, 3), 2);
             page.Put(U.Box(table, "Panel", 0), 4);
+            page.AllowDrop = true;
+            page.PreviewDragOver += (s,e) => {
+                e.Effects = openReplay.IsEnabled && e.Data.GetDataPresent(DataFormats.FileDrop)
+                    ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            page.PreviewDrop += (s,e) => {
+                var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (paths != null && paths.Length == 1) LoadReplay(paths[0]);
+                else Notify("请拖入一份 .zcap 或 .csv 文件。", true);
+                e.Handled = true;
+            };
             SetPlaybackEnabled(false);
             return page;
         }
         void PreparePlayback() {
-            if (playback == null && capture.Count > 0) TakeSnapshot();
+            if (playback == null && capture.Count > 0 && openReplay.IsEnabled) TakeSnapshot();
             else StopPlayback();
         }
         void SetPlaybackEnabled(bool enabled) {
@@ -83,18 +99,32 @@ namespace ZeroEmbed {
         }
         void TakeSnapshot() {
             if (capture.Count == 0) { Notify("当前会话还没有记录。", true); return; }
-            UseCapture(new CaptureFile(capture.Snapshot(), origin), "会话快照");
+            UseCapture(capture.Snapshot(), origin, "会话快照");
         }
         void OpenCapture() {
-            var open = new OpenFileDialog { Filter = "ZeroEmbed 记录|*.zcap", CheckFileExists = true };
+            var open = new OpenFileDialog { Filter = "会话或波形|*.zcap;*.csv|原始会话|*.zcap|波形数据|*.csv", CheckFileExists = true };
             if (open.ShowDialog(this) != true) return;
-            RunSafe(() => UseCapture(CaptureFile.Open(open.FileName), Path.GetFileName(open.FileName)));
+            LoadReplay(open.FileName);
         }
-        void UseCapture(CaptureFile file, string label) {
-            var packets = file.Records;
-            replayOrigin = file.Source;
+        async void LoadReplay(string path) {
+            if (!openReplay.IsEnabled) return;
+            openReplay.IsEnabled = recapture.IsEnabled = false;
+            StopPlayback();
+            try {
+                string ext = Path.GetExtension(path).ToLowerInvariant();
+                string name = Path.GetFileName(path);
+                if (ext == ".csv") UseCapture(await Task.Run(() => WaveCsv.Open(path)), "csv", name);
+                else if (ext == ".zcap") {
+                    var file = await Task.Run(() => CaptureFile.Open(path));
+                    UseCapture(file.Records, file.Source, name);
+                } else throw new FormatException("请选择 .zcap 会话或波形 CSV。");
+            } catch (Exception e) { Notify(e.GetBaseException().Message, true); }
+            finally { openReplay.IsEnabled = recapture.IsEnabled = true; }
+        }
+        void UseCapture(Packet[] packets, string sourceName, string label) {
+            replayOrigin = sourceName;
             label = (replayOrigin == "demo" ? "模拟  " : replayOrigin == "serial" ? "串口  " :
-                replayOrigin == "tcp" ? "TCP  " : "") + label;
+                replayOrigin == "tcp" ? "TCP  " : replayOrigin == "csv" ? "CSV  " : "") + label;
             StopPlayback();
             playback = new Playback(packets);
             seeking = true;
@@ -107,6 +137,11 @@ namespace ZeroEmbed {
             replayName.ToolTip = label;
             seeking = false;
             SetPlaybackEnabled(true);
+            bool synthetic = replayOrigin == "csv";
+            frameKind.Text = synthetic ? "CSV 重建数据" : "原始记录";
+            saveReplay.IsEnabled = !synthetic;
+            saveReplay.ToolTip = synthetic ? "CSV 没有原始通信字节，请用导出 CSV。" : "将原始记录另存为新文件";
+            ToolTipService.SetShowOnDisabled(saveReplay, true);
             DisplayAt(packets.Length);
         }
         void ExportReplayCsv() {

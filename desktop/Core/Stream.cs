@@ -191,9 +191,27 @@ namespace ZeroEmbed {
                 else if (!invalid) line[pos++] = b;
             }
         }
+        static string[] Fields(string text) {
+            if (text.IndexOf(',') >= 0) return text.Split(',');
+            if (text.IndexOf(';') >= 0) return text.Split(';');
+            // Spaces separate channels, except next to a name/value delimiter.
+            if (text.IndexOf(':') >= 0 || text.IndexOf('=') >= 0) {
+                var compact = new StringBuilder(text.Length);
+                bool space = false, delimiter = false;
+                foreach (char c in text) {
+                    if (c == ' ' || c == '\t') { space = true; continue; }
+                    bool separator = c == ':' || c == '=';
+                    if (space && compact.Length > 0 && !delimiter && !separator) compact.Append(' ');
+                    compact.Append(c);
+                    space = false;
+                    delimiter = separator;
+                }
+                text = compact.ToString();
+            }
+            return text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        }
         bool Parse(long ms, string text) {
-            var fields = text.IndexOf(',') >= 0 ? text.Split(',') :
-                text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            var fields = Fields(text);
             if (fields.Length == 0 || fields.Length > 8) return false;
             var values = new double[fields.Length];
             var names = new string[fields.Length];
@@ -225,12 +243,7 @@ namespace ZeroEmbed {
         public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {
             if (samples.Length == 0) throw new FormatException("暂无可导出的数值行。");
             writer.Write("ms");
-            for (int i = 0; i < samples[0].Values.Length; ++i) {
-                string label = names != null && names.Length > i ? names[i] : null;
-                if (string.IsNullOrEmpty(label) || !char.IsLetterOrDigit(label[0]) ||
-                    label.Any(c => !char.IsLetterOrDigit(c) && "_-./%°".IndexOf(c) < 0)) label = "CH" + (i + 1);
-                writer.Write("," + label);
-            }
+            foreach (string label in WaveCsv.Headers(names, samples[0].Values.Length)) writer.Write("," + label);
             writer.WriteLine();
             foreach (var sample in samples) {
                 writer.Write(sample.Ms.ToString(CultureInfo.InvariantCulture));

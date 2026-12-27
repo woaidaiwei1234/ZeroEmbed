@@ -4,6 +4,34 @@ using System.Windows.Controls;
 
 namespace ZeroEmbed.Tests {
     static partial class Tests {
+        static void TestUiReplayCsv() {
+            OnBench(delegate {
+                Click("Nav1");
+                var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "测量 " + Guid.NewGuid().ToString("N") + ".csv");
+                try {
+                    System.IO.File.WriteAllText(tmp, "ms,电流,转速\n0,0.25,1200\n400,0.42,1170\n1000,0.3,1195\n");
+                    var open = typeof(Bench).GetMethod("LoadReplay", System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic);
+                    Check(open != null, "opening a wave CSV is unavailable");
+                    open.Invoke(window, new object[] {tmp});
+                    Await(() => Get<ListBox>("Frames").Items.Count == 3);
+                    Check(Get<TextBlock>("ReplayName").Text.Contains("CSV"));
+                    Check(!Get<Button>("ReplaySave").IsEnabled);
+                    Check(Get<TextBlock>("FrameKind").Text.Contains("重建"));
+                    Click("Prev");
+                    Eq(1, Get<ListBox>("Frames").SelectedIndex);
+                    System.IO.File.WriteAllText(tmp, "ms,A\n-10,2\n");
+                    open.Invoke(window, new object[] {tmp});
+                    Await(() => Get<Button>("OpenReplay").IsEnabled);
+                    Eq(3, Get<ListBox>("Frames").Items.Count);
+                    Click("Recapture");
+                    Check(Get<Button>("ReplaySave").IsEnabled);
+                    Check(Get<TextBlock>("FrameKind").Text.Contains("原始"));
+                    Click("Nav0");
+                    Eq(0, Get<ListBox>("Log").Items.Cast<LogRow>().Count(r => !r.Rx));
+                } finally { System.IO.File.Delete(tmp); }
+            });
+        }
         static void TestUiReplay() {
             OnBench(delegate {
                 Click("Send");

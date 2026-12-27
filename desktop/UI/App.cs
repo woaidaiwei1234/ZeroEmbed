@@ -65,8 +65,8 @@ namespace ZeroEmbed {
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Width = Math.Min(1376, SystemParameters.WorkArea.Width);
             Height = Math.Min(864, SystemParameters.WorkArea.Height);
-            MinWidth = 920;
-            MinHeight = 620;
+            MinWidth = 780;
+            MinHeight = 500;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -149,7 +149,11 @@ namespace ZeroEmbed {
                 .Hint(Names[i] + "  Ctrl+" + (i + 1));
         }
         void ResizeLayout() {
-            compact = ActualWidth < 1140;
+            if (ActualWidth < 1 || ActualHeight < 1) return;
+            double scale = Math.Min(1, Math.Min((ActualWidth - 2) / 924, (ActualHeight - 2) / 620));
+            layout.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
+            WindowChrome.GetWindowChrome(this).CaptionHeight = 59 * scale;
+            compact = ActualWidth / scale < 1140;
             layout.ColumnDefinitions[0].Width = new GridLength(compact ? 72 : 188);
             version.Visibility = brandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             brand.Margin = new Thickness(compact ? 18 : 19, 0, 0, 0);

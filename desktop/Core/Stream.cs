@@ -11,6 +11,14 @@ namespace ZeroEmbed {
         public readonly bool Rx;
         public readonly byte[] Data;
         public Packet(long ms, bool rx, byte[] data) { Ms = ms; Rx = rx; Data = data; }
+        public IEnumerable<Packet> Chunks() {
+            if (Data.Length <= 65536) { yield return this; yield break; }
+            for (int offset = 0; offset < Data.Length; offset += 65536) {
+                byte[] chunk = new byte[Math.Min(65536, Data.Length - offset)];
+                Buffer.BlockCopy(Data, offset, chunk, 0, chunk.Length);
+                yield return new Packet(Ms, Rx, chunk);
+            }
+        }
         public string Direction { get { return Rx ? "RX" : "TX"; } }
         public string Stamp {
             get {
@@ -41,6 +49,10 @@ namespace ZeroEmbed {
         public int Count { get { return records.Count; } }
         public long Dropped { get; private set; }
         public void Add(Packet p) {
+            if (p.Data.Length > 65536) {
+                foreach (var chunk in p.Chunks()) Add(chunk);
+                return;
+            }
             records.Enqueue(p);
             total += p.Data.Length;
             while (records.Count > Limit || total > Budget) {
@@ -51,27 +63,54 @@ namespace ZeroEmbed {
         public void Clear() { records.Clear(); total = 0; Dropped = 0; }
         public Packet[] Snapshot() { return records.ToArray(); }
 
-        public static void Write(TextWriter writer, Packet[] records) {
-            if (records.Length == 0) throw new FormatException("暂无记录可导出。");
-            writer.WriteLine("ZeroEmbed/1");
-            foreach (var p in records) writer.WriteLine(p.Ms.ToString(CultureInfo.InvariantCulture) + "\t" +
+        public static void Write(TextWriter writer, Packet[] records) { new CaptureFile(records, "unknown").Write(writer); }
+        public static Packet[] Read(TextReader reader) { return CaptureFile.Parse(reader).Records; }
+        public static Packet[] Open(string path) { return CaptureFile.Open(path).Records; }
+        internal static int MaxRecords { get { return Limit; } }
+        internal static int MaxBytes { get { return Budget; } }
+    }
+
+    internal sealed class CaptureFile {
+        public readonly string Source;
+        public readonly Packet[] Records;
+        public CaptureFile(Packet[] records, string source) {
+            if (source != "unknown" && source != "demo" && source != "tcp" && source != "serial")
+                throw new FormatException("未知的记录来源。");
+            if (records.Length == 0) throw new FormatException("记录中没有数据。");
+            Records = records;
+            Source = source;
+        }
+        public void Write(TextWriter writer) {
+            writer.WriteLine("ZeroEmbed/1" + (Source == "unknown" ? "" : "\t" + Source));
+            foreach (var p in Records) writer.WriteLine(p.Ms.ToString(CultureInfo.InvariantCulture) + "\t" +
                 p.Direction + "\t" + Convert.ToBase64String(p.Data));
         }
-
-        public static Packet[] Open(string path) {
-            using (var input = File.OpenRead(path)) {
-                if (input.Length > 8 * 1024 * 1024) throw new FormatException("文件超过 8 MiB。");
-                using (var reader = new StreamReader(input, new UTF8Encoding(false, true))) return Read(reader);
+        public void WriteLog(TextWriter writer) {
+            writer.WriteLine("ZeroEmbed  " + Source + "  /  elapsed  RX/TX  HEX");
+            foreach (var p in Records) writer.WriteLine(p.Stamp + "  " + p.Direction + "  " + ZeroEmbed.Bytes.Hex(p.Data));
+        }
+        public byte[] Bytes(bool rx) {
+            using (var output = new MemoryStream()) {
+                foreach (var p in Records) if (p.Rx == rx) output.Write(p.Data, 0, p.Data.Length);
+                if (output.Length == 0) throw new FormatException(rx ? "没有收到字节。" : "没有发送字节。");
+                return output.ToArray();
             }
         }
-        public static Packet[] Read(TextReader reader) {
-            if (reader.ReadLine() != "ZeroEmbed/1") throw new FormatException("请选择 ZeroEmbed 的 .zcap 记录。");
+        public static CaptureFile Open(string path) {
+            using (var input = File.OpenRead(path)) {
+                if (input.Length > 8 * 1024 * 1024) throw new FormatException("文件超过 8 MiB。");
+                using (var reader = new StreamReader(input, new UTF8Encoding(false, true))) return Parse(reader);
+            }
+        }
+        public static CaptureFile Parse(TextReader reader) {
+            string[] head = (reader.ReadLine() ?? "").Split('\t');
+            if (head.Length > 2 || head[0] != "ZeroEmbed/1") throw new FormatException("请选择 ZeroEmbed 的 .zcap 记录。");
             var list = new List<Packet>();
             int total = 0;
             long last = 0;
             string row;
             while ((row = reader.ReadLine()) != null) {
-                if (list.Count == Limit || row.Length > 87410) throw new FormatException("超出记录容量。");
+                if (list.Count == Capture.MaxRecords || row.Length > 87410) throw new FormatException("超出记录容量。");
                 string[] parts = row.Split('\t');
                 long time;
                 if (parts.Length != 3 ||
@@ -80,13 +119,12 @@ namespace ZeroEmbed {
                     throw new FormatException("第 " + (list.Count + 2) + " 行时刻或方向无效。");
                 byte[] bytes = Convert.FromBase64String(parts[2]);
                 total += bytes.Length;
-                if (bytes.Length == 0 || bytes.Length > 65536 || total > Budget)
+                if (bytes.Length == 0 || bytes.Length > 65536 || total > Capture.MaxBytes)
                     throw new FormatException("单条需 1 到 65,536 字节，总计最多 4 MiB。");
                 list.Add(new Packet(time, parts[1] == "RX", bytes));
                 last = time;
             }
-            if (list.Count == 0) throw new FormatException("记录中没有数据。");
-            return list.ToArray();
+            return new CaptureFile(list.ToArray(), head.Length == 2 ? head[1] : "unknown");
         }
     }
 
@@ -184,10 +222,15 @@ namespace ZeroEmbed {
             if (history.Count > 30000) { history.Dequeue(); ++Replaced; }
             return true;
         }
-        public static void WriteCsv(TextWriter writer, Sample[] samples) {
+        public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {
             if (samples.Length == 0) throw new FormatException("暂无可导出的数值行。");
             writer.Write("ms");
-            for (int i = 0; i < samples[0].Values.Length; ++i) writer.Write(",CH" + (i + 1));
+            for (int i = 0; i < samples[0].Values.Length; ++i) {
+                string label = names != null && names.Length > i ? names[i] : null;
+                if (string.IsNullOrEmpty(label) || !char.IsLetterOrDigit(label[0]) ||
+                    label.Any(c => !char.IsLetterOrDigit(c) && "_-./%°".IndexOf(c) < 0)) label = "CH" + (i + 1);
+                writer.Write("," + label);
+            }
             writer.WriteLine();
             foreach (var sample in samples) {
                 writer.Write(sample.Ms.ToString(CultureInfo.InvariantCulture));

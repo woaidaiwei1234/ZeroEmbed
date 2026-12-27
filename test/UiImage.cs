@@ -1,8 +1,34 @@
 using System;
+using System.IO;
 using System.Windows.Controls;
 
 namespace ZeroEmbed.Tests {
     static partial class Tests {
+        static void TestUiRawImage() {
+            OnBench(delegate {
+                Click("Nav5");
+                var path = Path.Combine(Path.GetTempPath(), "测试 Firmware " + Guid.NewGuid().ToString("N") + ".bin");
+                try {
+                    File.WriteAllBytes(path, Bytes.Text("123456789"));
+                    typeof(Bench).GetMethod("LoadImageFile", System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic).Invoke(window, new object[] {path});
+                    Await(() => Get<TextBlock>("ImageCrc").Text == "CBF43926");
+                    var address = Get<TextBox>("BaseAddress");
+                    address.Text = "0xFFFFFFFE";
+                    Check(!Get<Button>("SaveBin").IsEnabled);
+                    Click("ChangeBase");
+                    Await(() => Get<Button>("ChangeBase").IsEnabled);
+                    Check(!Get<Button>("SaveBin").IsEnabled);
+                    Check(Get<TextBlock>("ImageNotice").Text.Contains("0xFFFFFFFF"), "missing address overflow diagnostic");
+                    address.Text = "0x08000000";
+                    Click("ChangeBase");
+                    Await(() => Get<Button>("SaveBin").IsEnabled);
+                    Check(Get<TextBox>("Dump").Text.StartsWith("08000000", StringComparison.Ordinal));
+                    Eq("CBF43926", Get<TextBlock>("ImageCrc").Text);
+                    Eq("123456789", File.ReadAllText(path));
+                } finally { File.Delete(path); }
+            });
+        }
         static void TestUiImageInspect() {
             OnBench(delegate {
                 Click("Nav5");

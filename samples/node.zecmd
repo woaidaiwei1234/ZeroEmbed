@@ -1,0 +1,7 @@
+ZeroEmbed/commands/1
+测试往返	0	0	PING
+查看版本	0	0	INFO
+暂停上报	0	0	STOP
+恢复上报	0	0	START
+调整到 10 Hz	0	0	RATE 100
+读取站 1 的五个寄存器	1	3	01 03 00 00 00 05 85 C9

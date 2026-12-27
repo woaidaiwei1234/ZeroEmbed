@@ -5,6 +5,10 @@
 *.user
 *.suo
 *.zcap
+*.zecmd
+!samples/*.zcap
+!samples/*.zecmd
+__pycache__/
 *.zeprofile
 *.log
 *.pdb

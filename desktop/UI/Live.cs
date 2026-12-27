@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace ZeroEmbed {
     internal sealed class LogRow {
@@ -51,19 +52,33 @@ namespace ZeroEmbed {
         Border terminal, plotBox;
         Button freeze, expand, pauseLog, send, cycle, lockY, presets;
         Sample[] frozen;
+        string[] frozenNames;
         int awaitingRows;
         long lastDraw, lastSim, rx, tx, lastSampleCount, lastStatus;
         bool paused, online, full, dataChanged;
         Link connection;
         Demo demo;
         static ListBox MakeLog() {
-            var list = new ListBox { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+            var list = new ListBox { BorderThickness = new Thickness(0), Padding = new Thickness(0), Background = Brushes.Transparent,
+                Template = (ControlTemplate)Application.Current.Resources["logTemplate"],
                 ItemTemplate = (DataTemplate)Application.Current.Resources["packet"], FontSize = 14 };
             VirtualizingPanel.SetVirtualizationMode(list, VirtualizationMode.Recycling);
-            VirtualizingPanel.SetScrollUnit(list, ScrollUnit.Pixel);
-            ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
-            ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Auto);
+            VirtualizingPanel.SetScrollUnit(list, ScrollUnit.Item);
+            var style = new Style(typeof(ListBoxItem), (Style)Application.Current.Resources[typeof(ListBoxItem)]);
+            style.Setters.Add(new Setter(HeightProperty, 25.0));
+            list.ItemContainerStyle = style;
             return list;
+        }
+        static Grid WholeRows(ListBox list) {
+            var holder = U.Grid("*", "*");
+            list.VerticalAlignment = VerticalAlignment.Center;
+            list.UseLayoutRounding = false;
+            holder.Put(list);
+            holder.SizeChanged += (s,e) => {
+                if (holder.ActualHeight > 25)
+                    list.Height = Math.Floor(holder.ActualHeight / 25.0) * 25.0;
+            };
+            return holder;
         }
         FrameworkElement LiveView() {
             var plotArea = U.Grid("52 *", "*");
@@ -114,7 +129,7 @@ namespace ZeroEmbed {
                 U.Btn("清空", ClearLog, "ghost", "trash").Id("ClearLog").Space(5)), 0, 2);
             panel.Put(bar);
             panel.Put(U.Rule(), 1);
-            panel.Put(log.Space(10, 6, 6, 6).Hint("双击或回车，将所选记录送入字节与校验。右键复制。"), 2);
+            panel.Put(WholeRows(log.Hint("双击或回车，将所选记录送入字节与校验。右键复制。")).Space(10, 3, 6, 3), 2);
             panel.Put(U.Rule(), 3);
             var sendBar = U.Grid("*", "a * a").Space(14, 0, 14);
             send = U.Btn("发送", SendText, "main", "send").Id("Send").Hint("按 Enter 发送一次");
@@ -154,6 +169,7 @@ namespace ZeroEmbed {
         void Freeze() {
             if (frozen == null && plot.Count == 0) { Notify("收到数值行后即可冻结。", true); return; }
             frozen = frozen == null ? plot.Snapshot() : null;
+            frozenNames = frozen == null ? null : plot.Names;
             if (frozen != null) scope.Set(frozen, plot.Names);
             U.Content(freeze, frozen == null ? "冻结" : "继续", frozen == null ? "pause" : "play");
             RefreshLive(true);
@@ -267,23 +283,38 @@ namespace ZeroEmbed {
         void SaveCsv() {
             RunSafe(delegate {
                 var samples = frozen ?? plot.Snapshot();
+                var names = frozen == null ? plot.Names : frozenNames;
                 if (samples.Length == 0) throw new FormatException("暂无数值行。");
                 var name = ChooseSave("CSV 数值|*.csv", "samples-" + Timestamp() + ".csv");
                 if (name == null) return;
-                SafeFile.Text(name, w => Telemetry.WriteCsv(w, samples), true);
+                SafeFile.Text(name, w => Telemetry.WriteCsv(w, samples, names), true);
                 Notify("已导出 " + samples.Length + " 行数据。");
             });
         }
-        void SaveCapture() { WriteCapture(capture.Snapshot()); }
-        bool WriteCapture(Packet[] packets) {
+        void SaveCapture() { WriteCapture(capture.Snapshot(), origin); }
+        bool WriteCapture(Packet[] packets, string from, bool fullOnly = false) {
             bool saved = false;
             RunSafe(delegate {
                 if (packets.Length == 0) throw new FormatException("暂无收发记录。");
-                string name = ChooseSave("ZeroEmbed 记录|*.zcap", "capture-" + Timestamp() + ".zcap");
-                if (name == null) return;
-                SafeFile.Text(name, w => Capture.Write(w, packets));
+                var file = new CaptureFile(packets, from);
+                var picker = new SaveFileDialog {
+                    Filter = "ZeroEmbed 完整记录|*.zcap" + (fullOnly ? "" : "|仅接收字节 RX|*.bin|仅发送字节 TX|*.bin|时间戳与 HEX|*.txt"),
+                    FileName = from + "-" + Timestamp(), OverwritePrompt = false, AddExtension = true,
+                    Title = "保存保留的记录，文件类型可选"
+                };
+                if (picker.ShowDialog(this) != true) return;
+                string name = picker.FileName;
+                string ext = new[] {".zcap", ".bin", ".bin", ".txt"}[picker.FilterIndex - 1];
+                if (!name.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("所选类型需要 " + ext + " 扩展名。");
+                if (picker.FilterIndex == 1) SafeFile.Text(name, file.Write);
+                else if (picker.FilterIndex == 4) SafeFile.Text(name, file.WriteLog, true);
+                else {
+                    byte[] bytes = file.Bytes(picker.FilterIndex == 2);
+                    SafeFile.New(name, stream => stream.Write(bytes, 0, bytes.Length));
+                }
                 saved = true;
-                Notify("已保存 " + packets.Length + " 条收发记录。");
+                Notify("已保存 " + Path.GetFileName(name));
             });
             return saved;
         }

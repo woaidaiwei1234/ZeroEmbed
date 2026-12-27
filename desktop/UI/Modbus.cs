@@ -15,7 +15,7 @@ namespace ZeroEmbed {
         byte[] requestBytes;
         RtuCollector reading;
         long deadline;
-        bool updatingResponse;
+        bool updatingResponse, requestWritten;
 
         FrameworkElement RtuView() {
             var page = U.Grid("a 14 *", "*");
@@ -132,14 +132,15 @@ namespace ZeroEmbed {
             if (repeat != null) { Notify("请先停止定时发送。", true); return; }
             if (!online) { Notify("请先连接设备，或粘贴响应离线解析。", true); return; }
             reading = new RtuCollector(requestBytes);
+            requestWritten = false;
             deadline = uptime.ElapsedMilliseconds + 2000;
             responseText.Clear();
             RtuResult("正在等待站号 " + requestBytes[0] + " 的响应…", false);
             SetReading(true);
-            if (!Transmit(requestBytes)) StopReading();
+            if (!Transmit(requestBytes, reading)) StopReading();
         }
         void ProcessReply(byte[] data) {
-            if (reading == null) return;
+            if (reading == null || !requestWritten) return;
             var frame = reading.Feed(data);
             if (frame == null) return;
             reading = null;

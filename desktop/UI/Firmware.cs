@@ -19,12 +19,22 @@ namespace ZeroEmbed {
             dc.DrawRoundedRectangle(U.Paint("#D3DFE5"), null, new Rect(0, 0, ActualWidth, ActualHeight), 4, 4);
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 4, 4));
             int span = Info.Image.Span;
-            for (int i = 0; i < cells.Length; ++i) {
-                int width = (int)(Math.Ceiling((i + 1.0) * span / cells.Length) - Math.Ceiling((double)i * span / cells.Length));
-                if (cells[i] == 0) continue;
-                double x = Math.Round(i * ActualWidth / cells.Length);
-                double to = Math.Round((i + 1) * ActualWidth / cells.Length);
-                dc.DrawRectangle(U.Paint(cells[i] == width ? "#038978" : "#67C8B6"), null, new Rect(x, 0, to - x, ActualHeight));
+            // One rectangle per run avoids hairline seams with fractional DPI.
+            int start = 0, run = 0;
+            for (int i = 0; i <= cells.Length; ++i) {
+                int kind = 0;
+                if (i < cells.Length && cells[i] > 0) {
+                    double width = Math.Ceiling((i + 1.0) * span / cells.Length) - Math.Ceiling((double)i * span / cells.Length);
+                    kind = cells[i] == width ? 2 : 1;
+                }
+                if (kind == run) continue;
+                if (run != 0) {
+                    double x = Math.Round(start * ActualWidth / cells.Length);
+                    double to = Math.Round(i * ActualWidth / cells.Length);
+                    dc.DrawRectangle(U.Paint(run == 2 ? "#038978" : "#67C8B6"), null, new Rect(x, 0, to - x, ActualHeight));
+                }
+                start = i;
+                run = kind;
             }
             double cursor = (Position - Info.Image.Start) * ActualWidth / span;
             cursor = Math.Max(2, Math.Min(ActualWidth - 2, cursor));
@@ -96,7 +106,7 @@ namespace ZeroEmbed {
             split.Put(U.Box(preview, "Panel", 17));
             var address = U.Grid("*", "* 7 a");
             baseAddress = U.Input("0x00000000").Id("BaseAddress");
-            changeBase = U.Btn("应用地址", ChangeAddress);
+            changeBase = U.Btn("应用地址", ChangeAddress).Id("ChangeBase");
             address.Put(baseAddress);
             address.Put(changeBase, 0, 2);
             fill = U.Choice(0, 125, "0xFF", "0x00").Id("Fill");
@@ -126,7 +136,12 @@ namespace ZeroEmbed {
                 U.Note("BIN 和 C 数组会填充空洞。HEX 保留稀疏地址与原启动地址记录。仅做文件转换。", "Muted", 12).Space(0, 12));
             split.Put(U.Box(U.Scroll(side), "Panel", 18), 0, 2);
             fill.SelectionChanged += (s,e) => { if (!changing && loadedImage != null && !imageBusy) RebuildImage(); };
-            baseAddress.TextChanged += (s,e) => { if (!changing && rawFile) ImageControls(); };
+            baseAddress.TextChanged += (s,e) => {
+                if (changing || !rawFile) return;
+                ImageControls();
+                if (changeBase.IsEnabled) ImageStatus("新基址尚未应用，导出前请先应用地址。", true);
+                else if (!imageBusy) JumpAt(map.Position);
+            };
             page.AllowDrop = true;
             page.PreviewDragOver += (s,e) => {
                 e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && !imageBusy ? DragDropEffects.Copy : DragDropEffects.None;
@@ -153,7 +168,6 @@ namespace ZeroEmbed {
             sampleImage.IsEnabled = selectImage.IsEnabled = !imageBusy;
             fill.IsEnabled = !imageBusy && loadedImage != null && loadedImage.Image.Stored != loadedImage.Image.Span;
             exportBin.IsEnabled = exportHex.IsEnabled = exportC.IsEnabled = !imageBusy && !edited && loadedImage != null;
-            if (edited) ImageStatus("新基址尚未应用，导出前请先应用地址。", true);
         }
         void ImageStatus(string text, bool error = false) {
             imageNotice.Text = text;

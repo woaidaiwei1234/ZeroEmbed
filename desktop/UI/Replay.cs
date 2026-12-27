@@ -11,6 +11,7 @@ using Microsoft.Win32;
 namespace ZeroEmbed {
     internal sealed partial class Bench {
         Playback playback;
+        string replayOrigin;
         Scope replayScope;
         Telemetry replayPlot;
         TextBlock replayName, timeReadout;
@@ -28,7 +29,7 @@ namespace ZeroEmbed {
             var top = U.Grid("*", "* a");
             replayName = U.Text("尚未载入记录", 14, "Ink", true);
             top.Put(replayName.Space(2, 0, 10));
-            saveReplay = U.Btn("另存", () => WriteCapture(playback.Records), "std", "save");
+            saveReplay = U.Btn("另存", () => WriteCapture(playback.Records, replayOrigin), "std", "save");
             replayCsv = U.Btn("导出 CSV", ExportReplayCsv);
             top.Put(U.Line(U.Btn("取当前记录", TakeSnapshot, "std", "refresh").Id("Recapture"),
                 saveReplay.Space(8), replayCsv.Space(8), U.Btn("打开记录", OpenCapture, "main", "folder").Space(8)), 0, 1);
@@ -67,7 +68,7 @@ namespace ZeroEmbed {
             frames = MakeLog().Id("Frames");
             frames.SelectionChanged += (s,e) => { if (!seeking && frames.SelectedIndex >= 0) Seek(frames.SelectedIndex + 1); };
             frames.MouseDoubleClick += (s,e) => InspectSelected(frames);
-            table.Put(frames.Space(10, 5, 6, 6), 2);
+            table.Put(WholeRows(frames).Space(10, 3, 6, 3), 2);
             page.Put(U.Box(table, "Panel", 0), 4);
             SetPlaybackEnabled(false);
             return page;
@@ -82,14 +83,18 @@ namespace ZeroEmbed {
         }
         void TakeSnapshot() {
             if (capture.Count == 0) { Notify("当前会话还没有记录。", true); return; }
-            UseCapture(capture.Snapshot(), wasHardware ? "设备会话快照" : "模拟会话快照");
+            UseCapture(new CaptureFile(capture.Snapshot(), origin), "会话快照");
         }
         void OpenCapture() {
             var open = new OpenFileDialog { Filter = "ZeroEmbed 记录|*.zcap", CheckFileExists = true };
             if (open.ShowDialog(this) != true) return;
-            RunSafe(() => UseCapture(Capture.Open(open.FileName), Path.GetFileName(open.FileName)));
+            RunSafe(() => UseCapture(CaptureFile.Open(open.FileName), Path.GetFileName(open.FileName)));
         }
-        void UseCapture(Packet[] packets, string label) {
+        void UseCapture(CaptureFile file, string label) {
+            var packets = file.Records;
+            replayOrigin = file.Source;
+            label = (replayOrigin == "demo" ? "模拟  " : replayOrigin == "serial" ? "串口  " :
+                replayOrigin == "tcp" ? "TCP  " : "") + label;
             StopPlayback();
             playback = new Playback(packets);
             seeking = true;
@@ -106,11 +111,12 @@ namespace ZeroEmbed {
         }
         void ExportReplayCsv() {
             RunSafe(delegate {
-                var all = playback.PlotThrough(playback.Records.Length).Snapshot();
+                var parsed = playback.PlotThrough(playback.Records.Length);
+                var all = parsed.Snapshot();
                 if (all.Length == 0) throw new FormatException("这份记录没有可导出的数值行。");
                 var path = ChooseSave("CSV 数值|*.csv", "replay-" + Timestamp() + ".csv");
                 if (path == null) return;
-                SafeFile.Text(path, w => Telemetry.WriteCsv(w, all), true);
+                SafeFile.Text(path, w => Telemetry.WriteCsv(w, all, parsed.Names), true);
                 Notify("已导出回放中的 " + all.Length + " 行数值。");
             });
         }

@@ -85,5 +85,26 @@ namespace ZeroEmbed.Tests {
                 Eq(3, Get<ListBox>("Log").Items.Cast<LogRow>().Count(r => !r.Rx));
             });
         }
+        static void TestUiCommandsNeverAutoSend() {
+            OnBench(delegate {
+                Get<TextBox>("Outgoing").Text = "RATE 200";
+                Dialog("Presets", d => {
+                    Find<TextBox>(d, "CommandName").Text = "慢速采样";
+                    Find<Button>(d, "KeepCommand").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    d.UpdateLayout();
+                    var custom = Find<ListBox>(d, "Custom");
+                    Eq(1, custom.Items.Count);
+                    custom.SelectedIndex = 0;
+                    ClickDialog(d);
+                });
+                Get<TextBox>("Outgoing").Text = "PING";
+                Dialog("Presets", d => {
+                    Find<ListBox>(d, "Custom").SelectedIndex = 0;
+                    ClickDialog(d);
+                });
+                Eq("RATE 200", Get<TextBox>("Outgoing").Text);
+                Eq(0, Get<ListBox>("Log").Items.Cast<LogRow>().Count(row => !row.Rx));
+            });
+        }
     }
 }

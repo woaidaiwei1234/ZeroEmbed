@@ -10,7 +10,8 @@ namespace ZeroEmbed {
         TextBox word, fieldLow, fieldHigh, fieldValue, snippet;
         readonly Button[] bitButtons = new Button[32];
         readonly TextBlock[] bitLabels = new TextBlock[32];
-        readonly StackPanel[] bitCells = new StackPanel[32];
+        readonly UniformGrid bits = new UniformGrid { Columns = 4 };
+        readonly UniformGrid[] nibbles = new UniformGrid[8];
         TextBlock wordStatus, fieldStatus, wordNetwork, wordNative;
         Button little, big, set, copySnippet, invertWord;
         uint currentValue;
@@ -32,12 +33,10 @@ namespace ZeroEmbed {
             top.Put(input);
             wordStatus = U.Note("");
             top.Put(wordStatus.Space(0, 9), 1);
-            var bits = new UniformGrid { Columns = 4 };
-            UniformGrid group = null;
             for (int i = 31; i >= 0; --i) {
                 if (i % 4 == 3) {
-                    group = new UniformGrid { Columns = 4 };
-                    bits.Children.Add(group.Space(4, 0, 4));
+                    nibbles[i / 4] = new UniformGrid { Columns = 4 };
+                    bits.Children.Add(nibbles[i / 4].Space(4, 0, 4));
                 }
                 int position = i;
                 bitLabels[i] = U.Text(i.ToString(), 13, "Muted", false, true);
@@ -48,8 +47,7 @@ namespace ZeroEmbed {
                 bitButtons[i].MinHeight = 41;
                 bitButtons[i].Padding = new Thickness(0);
                 bitButtons[i].Hint("切换 bit " + i + "    " + (1u << i).ToString("X8"));
-                bitCells[i] = U.Stack(bitLabels[i].Space(0, 0, 0, 5), bitButtons[i]).Space(3, 14, 3);
-                group.Children.Add(bitCells[i]);
+                nibbles[i / 4].Children.Add(U.Stack(bitLabels[i].Space(0, 0, 0, 5), bitButtons[i]).Space(3, 14, 3));
             }
             top.Put(bits, 2);
             var lower = U.Grid("*", "1.1* 14 *");
@@ -161,9 +159,10 @@ namespace ZeroEmbed {
             }
             copySnippet.IsEnabled = ok;
             set.IsEnabled = ok;
+            bits.Columns = width == 8 ? 2 : 4;
+            for (int i = 0; i < nibbles.Length; ++i)
+                nibbles[i].Visibility = i < width / 4 ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < 32; ++i) {
-                ((UIElement)bitCells[i].Parent).Visibility = i < width ? Visibility.Visible : Visibility.Collapsed;
-                ((UniformGrid)((FrameworkElement)bitCells[i].Parent).Parent).Columns = width == 8 ? 2 : 4;
                 bitLabels[i].SetResourceReference(TextBlock.ForegroundProperty, (mask & (1u << i)) != 0 ? "Accent" : "Muted");
                 bool bit = (currentValue & (1u << i)) != 0;
                 bitButtons[i].Content = !valid ? "–" : bit ? "1" : "0";

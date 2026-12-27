@@ -51,6 +51,7 @@ namespace ZeroEmbed.Tests {
         }
         static void OnBench(Action run) {
             if (Application.Current == null) Program.Initialize();
+            U.Theme(false);
             Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             // The executable enters Application.Run. Drive the same dispatcher
             // context here so awaited file operations resume on the window thread.

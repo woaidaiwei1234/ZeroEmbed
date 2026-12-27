@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 
 namespace ZeroEmbed {
     internal sealed partial class Bench {
         readonly List<Tuple<string, int, int>> history = new List<Tuple<string, int, int>>();
+        string origin = "demo";
         string linkName;
         byte[] repeat;
         int left, spacing;
@@ -22,6 +22,8 @@ namespace ZeroEmbed {
             simulated.Reset();
             if (IsLoaded) simulated.Start();
             wasHardware = false;
+            origin = "demo";
+            history.Clear();
             SetSource("模拟设备", true);
             outgoing.Text = "PING";
             sendType.SelectedIndex = ending.SelectedIndex = 0;
@@ -57,7 +59,7 @@ namespace ZeroEmbed {
             MessageBoxResult answer = MessageBox.Show(this,
                 "新会话将清空当前内存记录。先保存这次采集吗？", "ZeroEmbed", MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question, MessageBoxResult.Yes);
-            return answer == MessageBoxResult.No || (answer == MessageBoxResult.Yes && WriteCapture(capture.Snapshot()));
+            return answer == MessageBoxResult.No || (answer == MessageBoxResult.Yes && WriteCapture(capture.Snapshot(), origin, true));
         }
         void ConnectDevice(string label, Func<Link> start) {
             if (connection != null || !CanReplace()) return;
@@ -76,6 +78,7 @@ namespace ZeroEmbed {
                 history.Clear();
                 logFilter.Clear();
                 wasHardware = true;
+                origin = linkName.StartsWith("COM", StringComparison.Ordinal) ? "serial" : "tcp";
                 SetSource(linkName, true);
                 Notify("已连接 " + linkName + "，没有自动发送指令。");
             } else if (ev.Kind == LinkKind.Closed) {
@@ -83,7 +86,11 @@ namespace ZeroEmbed {
                 connection = null;
                 SetSource("未连接", false);
                 Notify(ev.Message, ev.Message != "已断开");
-            } else if (wasHardware) Record(ev.Packet);
+            } else if (wasHardware) {
+                // Events already queued before the write cannot be replies to it.
+                if (reading != null && ev.WriteToken == reading) requestWritten = true;
+                Record(ev.Packet);
+            }
         }
         void UpdateStatus() {
             totals.Text = string.Format("RX {0:N0} B     TX {1:N0} B     {2:N0} 条", rx, tx, capture.Count);
@@ -137,20 +144,22 @@ namespace ZeroEmbed {
             }
             if (now - lastStatus >= 250) { UpdateStatus(); lastStatus = now; }
         }
-        bool Transmit(byte[] data) {
+        bool Transmit(byte[] data, object writeToken = null) {
             if (online && demo != null) {
                 long now = 8000 + simulated.ElapsedMilliseconds;
                 AdvanceDemo(now);
                 int oldPeriod = demo.Period;
                 Record(new Packet(now, false, data));
-                byte[] response = demo.Receive(data);
-                if (response.Length > 0) Record(new Packet(now, true, response));
+                if (reading != null && writeToken == reading) requestWritten = true;
+                byte[] response = demo.Receive(data, now);
+                if (response.Length > 0)
+                    foreach (var part in new Packet(now, true, response).Chunks()) Record(part);
                 // Preserve monotonic timestamps if a command changes the demo period.
                 if (demo.Period != oldPeriod) lastSim = now;
                 RefreshLive(true);
                 return true;
             }
-            if (online && connection != null && connection.TrySend(data)) return true;
+            if (online && connection != null && connection.TrySend(data, writeToken)) return true;
             Notify(online ? "发送队列已满，请降低发送频率。" : "请先选择连接。", true);
             return false;
         }
@@ -169,23 +178,6 @@ namespace ZeroEmbed {
                 history.Insert(0, command);
                 if (history.Count > 12) history.RemoveAt(history.Count - 1);
             });
-        }
-        void OpenPresets() {
-            var menu = new ContextMenu { PlacementTarget = presets, Placement = PlacementMode.Bottom };
-            foreach (var text in new[] { "PING", "INFO", "STOP", "START", "RATE 40", "RATE 200" }) {
-                var item = new MenuItem { Header = "示例    " + text };
-                item.Click += (s, e) => Fill(text, 0, 0);
-                menu.Items.Add(item);
-            }
-            if (history.Count != 0) menu.Items.Add(new Separator());
-            foreach (var command in history) {
-                var item = new MenuItem { Header = new TextBlock {
-                    Text = (command.Item2 == 1 ? "HEX   " : "最近   ") + command.Item1,
-                    MaxWidth = 328, TextTrimming = TextTrimming.CharacterEllipsis } };
-                item.Click += (s, e) => Fill(command.Item1, command.Item2, command.Item3);
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
         }
         void Fill(string data, int type, int endingIndex) {
             if (repeat != null) StopCycle();

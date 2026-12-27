@@ -10,8 +10,14 @@ namespace ZeroEmbed {
         readonly StringBuilder text = new StringBuilder();
         readonly List<byte> binary = new List<byte>();
         bool bad;
+        long lastByte, lastTick;
+        void Expire(long now) {
+            if (binary.Count != 0 && now - lastByte > 500) binary.Clear();
+        }
         public int Period { get { return registers[3]; } }
         public byte[] Tick(long ms) {
+            lastTick = ms;
+            Expire(ms);
             double t = ms / 1000.0;
             registers[0] = (ushort)Math.Round(62 + 23 * Math.Sin(t * 4.1) + 5 * Math.Sin(t * 8.2));
             registers[1] = (ushort)Math.Round(45 + 19 * Math.Sin(t * 4.1 - 0.9));
@@ -19,7 +25,10 @@ namespace ZeroEmbed {
             return registers[4] == 0 ? null : Bytes.Text(string.Format(CultureInfo.InvariantCulture,
                 "{0},{1},{2}\n", registers[0], registers[1], registers[2]));
         }
-        public byte[] Receive(byte[] packet) {
+        public byte[] Receive(byte[] packet, long? time = null) {
+            long now = time ?? lastTick;
+            Expire(now);
+            lastByte = now;
             var output = new List<byte>();
             foreach (byte b in packet) {
                 if (binary.Count > 0 || (b == 1 && text.Length == 0 && !bad)) {

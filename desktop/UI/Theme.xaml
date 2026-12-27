@@ -229,6 +229,12 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <ControlTemplate TargetType="ListBox" x:Key="logTemplate">
+    <ScrollViewer CanContentScroll="True" Focusable="False"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsPresenter/>
+    </ScrollViewer>
+  </ControlTemplate>
   <DataTemplate x:Key="packet">
     <Grid>
       <Grid.ColumnDefinitions>

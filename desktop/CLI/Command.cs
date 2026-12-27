@@ -36,7 +36,7 @@ Existing files are never overwritten. No serial or network connection is opened.
                             throw new FormatException(Usage);
                         var trace = new Playback(Capture.Open(args[1]));
                         var plot = trace.PlotThrough(trace.Records.Length);
-                        SafeFile.Text(args[2], w => Telemetry.WriteCsv(w, plot.Snapshot()), true);
+                        SafeFile.Text(args[2], w => Telemetry.WriteCsv(w, plot.Snapshot(), plot.Names), true);
                         Console.WriteLine("ROWS=" + plot.Count);
                         Console.WriteLine("SKIPPED=" + plot.Skipped);
                         Console.WriteLine("REPLACED=" + plot.Replaced);

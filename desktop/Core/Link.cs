@@ -45,8 +45,9 @@ namespace ZeroEmbed {
         public readonly LinkKind Kind;
         public readonly string Message;
         public readonly Packet Packet;
-        public LinkEvent(LinkKind kind, string message, Packet data = null) {
-            Kind = kind; Message = message; Packet = data;
+        public readonly object WriteToken;
+        public LinkEvent(LinkKind kind, string message, Packet data = null, object writeToken = null) {
+            Kind = kind; Message = message; Packet = data; WriteToken = writeToken;
         }
     }
 
@@ -54,7 +55,7 @@ namespace ZeroEmbed {
     // while another thread is inside its blocking driver call.
     internal sealed class Link : IDisposable {
         readonly ConcurrentQueue<LinkEvent> inbox = new ConcurrentQueue<LinkEvent>();
-        readonly ConcurrentQueue<byte[]> sends = new ConcurrentQueue<byte[]>();
+        readonly ConcurrentQueue<Tuple<byte[], object>> sends = new ConcurrentQueue<Tuple<byte[], object>>();
         readonly Stopwatch clock = new Stopwatch();
         readonly SerialSettings serial;
         readonly IPEndPoint endpoint;
@@ -78,13 +79,13 @@ namespace ZeroEmbed {
             new Thread(Worker) { IsBackground = true, Name = "ZeroEmbed I/O" }.Start();
         }
         public void Dispose() { stopping = true; }
-        public bool TrySend(byte[] bytes) {
+        public bool TrySend(byte[] bytes, object writeToken = null) {
             if (stopping || !ready || bytes.Length == 0 || bytes.Length > 65536) return false;
             if (Interlocked.Increment(ref queuedWrites) > 16) {
                 Interlocked.Decrement(ref queuedWrites);
                 return false;
             }
-            sends.Enqueue((byte[])bytes.Clone());
+            sends.Enqueue(Tuple.Create((byte[])bytes.Clone(), writeToken));
             return true;
         }
         public bool TryRead(out LinkEvent ev) {
@@ -92,10 +93,10 @@ namespace ZeroEmbed {
             if (ev.Packet != null) Interlocked.Add(ref queuedBytes, -ev.Packet.Data.Length - 128);
             return true;
         }
-        void Record(bool rx, byte[] data) {
+        void Record(bool rx, byte[] data, object writeToken = null) {
             if (Interlocked.Add(ref queuedBytes, data.Length + 128) > 4 * 1024 * 1024)
                 throw new IOException("接收队列已满，连接已停止，后续数据可能缺失。");
-            inbox.Enqueue(new LinkEvent(LinkKind.Data, null, new Packet(Elapsed, rx, data)));
+            inbox.Enqueue(new LinkEvent(LinkKind.Data, null, new Packet(Elapsed, rx, data), writeToken));
         }
         void OpenTcp(TcpClient client) {
             IAsyncResult request = client.BeginConnect(endpoint.Address, endpoint.Port, null, null);
@@ -126,14 +127,15 @@ namespace ZeroEmbed {
                     inbox.Enqueue(new LinkEvent(LinkKind.Opened, "已连接"));
                     var buffer = new byte[8192];
                     while (!stopping) {
-                        byte[] outgoing;
+                        Tuple<byte[], object> write;
                         bool busy = false;
-                        if (sends.TryDequeue(out outgoing)) {
+                        if (sends.TryDequeue(out write)) {
                             Interlocked.Decrement(ref queuedWrites);
                             if (stopping) break;
+                            byte[] outgoing = write.Item1;
                             if (port != null) port.Write(outgoing, 0, outgoing.Length);
                             else stream.Write(outgoing, 0, outgoing.Length);
-                            Record(false, outgoing);
+                            Record(false, outgoing, write.Item2);
                             busy = true;
                         }
                         int n = 0;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -7,7 +8,8 @@ using System.Linq;
 namespace ZeroEmbed {
     internal enum RegisterFormat { UInt16, Int16, UInt32, Int32, Float32 }
 
-    internal sealed class RegisterRow {
+    internal sealed class RegisterRow : INotifyPropertyChanged {
+        public event PropertyChangedEventHandler PropertyChanged;
         public string Address { get; private set; }
         public string Hex { get; private set; }
         public string Value { get; private set; }
@@ -49,6 +51,15 @@ namespace ZeroEmbed {
                 (format >= RegisterFormat.UInt32 && values[index + 1] != previous[index + 1]);
         }
         public override string ToString() { return string.Join("\t", Address, Hex, Value, Previous); }
+        public void Update(RegisterRow next) {
+            if (next.Hex == Hex && next.Previous == Previous && next.Changed == Changed && next.Value == Value) return;
+            Hex = next.Hex;
+            Previous = next.Previous;
+            Value = next.Value;
+            Changed = next.Changed;
+            Numeric = next.Numeric;
+            if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(""));
+        }
     }
 
     // Raw successful replies only. Changing the decoder reinterprets the

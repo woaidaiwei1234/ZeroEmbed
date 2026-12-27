@@ -16,7 +16,7 @@ namespace ZeroEmbed {
         TextBlock rtuStatus, rtuCount, rtuWarning, pollInfo, trendText;
         Scope trend;
         bool updatingRows;
-        RegisterHistory values;
+        RegisterHistory values, exportable;
         RegisterFormat Format { get { return function.SelectedIndex < 2 ? RegisterFormat.UInt16 : (RegisterFormat)regType.SelectedIndex; } }
 
         FrameworkElement RtuView() {
@@ -107,6 +107,12 @@ namespace ZeroEmbed {
             monitor.Put(heading);
             monitor.Put(U.Rule(), 1);
             monitor.Put(bus.Space(6, 4, 6, 6), 2);
+            var empty = U.Text("手动读取后，这里会显示请求和应答。", 12, "Muted");
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            empty.IsHitTestVisible = false;
+            monitor.Put(empty, 2);
+            ((System.Collections.Specialized.INotifyCollectionChanged)bus.Items).CollectionChanged += (s,e) =>
+                empty.Visibility = bus.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             area.Put(U.Card(monitor), 2);
             return area;
         }
@@ -162,11 +168,18 @@ namespace ZeroEmbed {
             if (values == null) return;
             int selected = Math.Max(0, registerList.SelectedIndex);
             var rows = values.Rows(Format, regOrder.SelectedIndex);
-            updatingRows = true;
-            registerList.ItemsSource = rows;
-            registerList.SelectedIndex = Math.Min(selected, rows.Length - 1);
-            updatingRows = false;
+            var current = registerList.ItemsSource as RegisterRow[];
+            if (current != null && current.Length == rows.Length) {
+                // Keep the virtualized containers and the user's scroll position.
+                for (int i = 0; i < rows.Length; ++i) current[i].Update(rows[i]);
+            } else {
+                updatingRows = true;
+                registerList.ItemsSource = rows;
+                registerList.SelectedIndex = Math.Min(selected, rows.Length - 1);
+                updatingRows = false;
+            }
             rtuCount.Text = rows.Length + (words ? " 行" : " 位") + "  ·  " + rows.Count(r => r.Changed) + " 处变化";
+            exportable = values;
             saveHistory.IsEnabled = true;
             UpdateTrend();
         }
@@ -183,11 +196,11 @@ namespace ZeroEmbed {
             trend.Fit();
         }
         void ExportRegisters() {
-            if (values == null || values.Count == 0) return;
+            if (exportable == null || exportable.Count == 0) return;
             RunSafe(delegate {
                 // Save the exact snapshot at the click, even if polling continues while the picker is open.
                 var data = new StringWriter(CultureInfo.InvariantCulture);
-                values.WriteCsv(data);
+                exportable.WriteCsv(data);
                 string path = ChooseSave("CSV 原始寄存器|*.csv", "rtu-" + Timestamp() + ".csv");
                 if (path == null) return;
                 SafeFile.Text(path, w => w.Write(data.ToString()), true);

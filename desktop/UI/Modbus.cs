@@ -16,11 +16,12 @@ namespace ZeroEmbed {
             rtuStatus.ToolTip = text;
             rtuStatus.SetResourceReference(TextBlock.ForegroundProperty, error ? "Error" : "Muted");
         }
-        void ResetResult(string text, bool error) {
+        void ResetResult(string text, bool error, bool keepHistory = false) {
+            if (!keepHistory) exportable = null;
             values = null;
             registerList.ItemsSource = null;
-            rtuCount.Text = "";
-            saveHistory.IsEnabled = false;
+            rtuCount.Text = exportable == null ? "" : exportable.Count + " 次可导出";
+            saveHistory.IsEnabled = exportable != null;
             RtuStatus(text, error);
             UpdateTrend();
         }
@@ -158,7 +159,7 @@ namespace ZeroEmbed {
             if (IsReading()) {
                 reading = null;
                 polling = false;
-                ResetResult("本次读取已停止。", true);
+                ResetResult("本次读取已停止。", true, true);
             }
             ReadingControls();
         }
@@ -166,7 +167,7 @@ namespace ZeroEmbed {
             reading = null;
             bool continuous = polling;
             polling = false;
-            ResetResult(reason, true);
+            ResetResult(reason, true, true);
             ReadingControls();
             if (continuous) {
                 pollInfo.Text = "已停止 · 成功 " + reads + " 次";

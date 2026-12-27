@@ -23,9 +23,12 @@ namespace ZeroEmbed.Tests {
                 Await(() => bus.Items.Count >= 10 && chart.Window.Count >= 5);
                 var list = Get<ListBox>("Registers");
                 Eq("40", ((RegisterRow)list.Items[3]).Previous);
+                var stableItem = list.Items[3];
+                int size = chart.Window.Count;
                 list.SelectedIndex = 3;
-                Await(() => chart.Window.Stats[0].Min == 40 && chart.Window.Count >= 6);
+                Await(() => chart.Window.Stats[0].Min == 40 && chart.Window.Count > size);
                 Eq(3, list.SelectedIndex);
+                Check(object.ReferenceEquals(stableItem, list.Items[3]), "Rebuilding the list discards scroll/cursor state");
                 list.SelectedIndex = 0;
                 Shot("polling");
                 Click("PollAuto");
@@ -85,6 +88,7 @@ namespace ZeroEmbed.Tests {
                         Await(() => interval.IsEnabled);
                         Check(Get<TextBlock>("RtuStatus").Text.Contains("02"));
                         Eq(0, Get<ListBox>("Registers").Items.Count);
+                        Check(Get<Button>("SaveRegisters").IsEnabled, "Prior valid samples should be exportable after a fault");
                         Click("PollAuto");
                         Await(() => stream.DataAvailable);
                         Eq(8, reader.ReadBytes(8).Length);

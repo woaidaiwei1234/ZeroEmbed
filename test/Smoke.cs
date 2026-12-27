@@ -90,13 +90,16 @@ internal static class Smoke {
             Check(Get<TextBlock>("StepAExcess").Text.Contains("27.44"),"Step response");
             Click("TimingPage");
             Check(Get<ListBox>("TimingRows").Items.Count==161,"Device timing");
+            Click("Nav12");
+            Check(Get<ListBox>("Points").Items.Count==6,"Point map");
+            Click("PointOnce");
             Click("Nav7"); Click("TryPing"); Click("Disconnect");
             Check(!Get<Button>("Send").IsEnabled, "Send available when disconnected");
             var icons = new IntPtr[1];
             Check(PrivateExtractIcons(path, 0, 48, 48, icons, new uint[1], 1, 0) == 1 && icons[0] != IntPtr.Zero,
                 "Executable has no embedded application icon");
             DestroyIcon(icons[0]);
-            Console.WriteLine("Release smoke passed: local Material DLLs, live zoom, replay, polling, CRC, bits, async HEX, I2C, guide, projects, checks, logs, disconnect and icon");
+            Console.WriteLine("Release smoke passed: local Material DLLs, live zoom, replay, polling, CRC, bits, async HEX, I2C, guide, projects, checks, logs, step analysis, timing, point map, disconnect and icon");
         } catch (Exception ex) {
             Console.Error.WriteLine(ex);
             failed = 1;

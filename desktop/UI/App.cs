@@ -38,8 +38,8 @@ namespace ZeroEmbed {
     }
 
     internal sealed partial class Bench : Window {
-        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入", "设备与协议", "自动测试", "事件日志", "阶跃与时序" };
-        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book", "project", "tests", "events", "plot" };
+        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入", "设备与协议", "自动测试", "事件日志", "阶跃与时序", "Modbus 点表" };
+        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book", "project", "tests", "events", "plot", "stats" };
         readonly Button[] tabs = new Button[Names.Length];
         readonly FrameworkElement[] pages = new FrameworkElement[Names.Length];
         readonly Grid layout = U.Grid("*", "196 *");
@@ -89,7 +89,7 @@ namespace ZeroEmbed {
             menu = new StackPanel().Space(12, 5, 12);
             sidebar.Put(U.Scroll(menu), 1);
             WindowChrome.SetIsHitTestVisibleInChrome(menu, true);
-            foreach (int i in new[] { 0, 1, 8, 9, 10, 11, 2, 3, 4, 5, 6 }) {
+            foreach (int i in new[] { 0, 1, 8, 9, 10, 11, 2, 12, 3, 4, 5, 6 }) {
                 int index = i;
                 if (i == 0 || i == 3) {
                     var group = U.Text(i == 0 ? "连接与采集" : "离线工具", 12, "Muted", true).Space(15, i == 0 ? 10 : 24, 0, 7);
@@ -164,6 +164,7 @@ namespace ZeroEmbed {
             WindowChrome.GetWindowChrome(this).CaptionHeight = 59 * scale;
             compact = ActualWidth / scale < 1140;
             layout.ColumnDefinitions[0].Width = new GridLength(compact ? 72 : 196);
+            menu.Margin=compact?new Thickness(7,5,7,0):new Thickness(12,5,12,0);
             source.MaxWidth = compact ? 108 : 162;
             U.Content(configure, compact ? "连接" : "连接设置", "settings");
             version.Visibility = brandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
@@ -171,7 +172,8 @@ namespace ZeroEmbed {
             foreach (var g in groups) g.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             host.Margin = compact ? new Thickness(12, 12, 12, 0) : new Thickness(20, 17, 20, 0);
             for (int i = 0; i < tabs.Length; ++i) {
-                tabs[i].Height = compact ? 38 : 42;
+                tabs[i].Height = compact ? 36 : 39;
+                tabs[i].Padding=compact?new Thickness(0):new Thickness(12,0,12,0);
                 U.Content(tabs[i], compact ? "" : Names[i], Icons[i]);
                 tabs[i].HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             }
@@ -200,6 +202,7 @@ namespace ZeroEmbed {
             if (active == 1) StopPlayback();
             if (active == 2) StopPolling();
             if (active == 9) CancelChecks();
+            if (active == 12) CancelPoints();
             if (active == 0 && repeat != null) { StopCycle(); Notify("已停止定时发送。"); }
             active = page;
             title.Text = Names[page];
@@ -210,7 +213,7 @@ namespace ZeroEmbed {
                 tabs[i].FontWeight = i == page ? FontWeights.SemiBold : FontWeights.Normal;
             }
             if (pages[page] == null) {
-                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView, ProjectView, ChecksView, EventsView, AnalysisView };
+                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView, ProjectView, ChecksView, EventsView, AnalysisView, PointsView };
                 pages[page] = views[page]();
             }
             host.Child = pages[page];

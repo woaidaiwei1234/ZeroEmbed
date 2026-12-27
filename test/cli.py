@@ -20,6 +20,12 @@ def cli(*args, expect=0):
 
 
 class Console(unittest.TestCase):
+    def test_point_reads_only(self):
+        src = sample.with_name("points.csv")
+        self.assertIn("01 03 00 00 00 05 85 C9", cli("points", src))
+        self.assertIn("00 01 00 00 00 06 01 03 00 00 00 05", cli("points", src, "tcp"))
+        cli("points", src, "other", expect=2)
+
     def test_step_and_timing(self):
         input_a = sample.with_name("fan-step.csv")
         input_b = sample.with_name("fan-timed.csv")

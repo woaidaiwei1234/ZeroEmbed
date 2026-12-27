@@ -37,7 +37,8 @@ namespace ZeroEmbed {
         public int Mode, Baud=115200, Bits=8, Stop=1, Port=37121, Ending;
         public bool Dtr, Rts;
         public FrameSpec Protocol;
-        public string Checks="";
+        public string Checks="",Points="";
+        public bool UseMbap;
         public CommandBook Book=new CommandBook();
         public string Match(IDictionary<string,string> ports) {
             if (Identity.Length == 0) return ports.ContainsKey(Com) ? Com : null;
@@ -54,6 +55,7 @@ namespace ZeroEmbed {
             IPAddress ip;
             if (Host.Length > 64 || !IPAddress.TryParse(Host,out ip) || Port < 1 || Port > 65535)
                 throw new FormatException("请输入数字 IP 和有效端口。");
+            if(Points.Length>0)PointTable.Parse(Points);
             if (Mode < 0 || Mode > 2 || Ending < 0 || Ending > 3) throw new FormatException("连接或行尾设置无效。");
         }
         public string Save() {
@@ -79,6 +81,10 @@ namespace ZeroEmbed {
                     w.WriteString(p.Text);w.WriteEndElement();
                 }
                 if (!string.IsNullOrWhiteSpace(Checks)) w.WriteElementString("Checks",Checks);
+                if(Points.Length>0) {
+                    w.WriteStartElement("Points");w.WriteAttributeString("tcp",UseMbap?"1":"0");
+                    w.WriteString(Points);w.WriteEndElement();
+                }
                 if (Protocol!=null) {
                     w.WriteStartElement("Frame");w.WriteAttributeString("sync",Bytes.Hex(Protocol.Sync));
                     w.WriteAttributeString("length",Protocol.Size);w.WriteAttributeString("check",Protocol.Check);
@@ -95,7 +101,7 @@ namespace ZeroEmbed {
             var root = ProjectFile.Root(xml);
             if (root.Name!="ZeroEmbed" || root.GetAttribute("version")!="1" ||
                 root.GetElementsByTagName("Serial").Count!=1 || root.GetElementsByTagName("Tcp").Count!=1 ||
-                root.GetElementsByTagName("Checks").Count>1 || root.GetElementsByTagName("Frame").Count>1 || root["Serial"]==null || root["Tcp"]==null)
+                root.GetElementsByTagName("Points").Count>1 || root.GetElementsByTagName("Checks").Count>1 || root.GetElementsByTagName("Frame").Count>1 || root["Serial"]==null || root["Tcp"]==null)
                 throw new FormatException("请选择支持的 ZeroEmbed 配置文件。");
             var s=root["Serial"];var t=root["Tcp"];
             var p=new DeviceProject {
@@ -110,6 +116,7 @@ namespace ZeroEmbed {
                 if (e==null) throw new FormatException("配置中包含未识别的内容。");
                 if (e.Name=="Command") p.Book.Add(e.GetAttribute("name"),e.InnerText,N(e,"kind",0,1),N(e,"ending",0,3));
                 else if (e.Name=="Checks")p.Checks=e.InnerText;
+                else if (e.Name=="Points"){p.Points=e.InnerText;p.UseMbap=N(e,"tcp",0,1)==1;}
                 else if (e.Name=="Frame") p.Protocol=new FrameSpec(e.GetAttribute("sync"),e.GetAttribute("length"),
                     e.GetAttribute("check"),N(e,"start",0,1023),e.InnerText);
                 else if (e.Name!="Serial" && e.Name!="Tcp") throw new FormatException("未知配置项 " + e.Name);

@@ -13,6 +13,14 @@ https://github.com/woaidaiwei1234/ZeroEmbed
   5. 把 samples\fan-step.csv 拖入回放页，双击图表看全程。点「统计」检查超调峰值。
   6. 按 F1 查看板端代码。按 Ctrl+S 保存当前内存数据，退出前请手动保存。
 
+阶跃与时序
+  打开「阶跃与时序」的示例。记录 A 的超调为 27.44%，记录 B 为 4.28%。
+  切到「采样时序」查看间隔异常、重复和回绕。板端接口见 firmware\examples\telemetry.c。
+
+Modbus 点表
+  模拟设备上使用 RTU 模式，点击「读一轮」。周期和周期复核应分别为 40 ms 和 0.04 s。
+  读标准 TCP 设备时用 F2 连到正确的地址与端口，在点表页选「标准 TCP · MBAP」。
+
 设备与协议
   Ctrl+9 打开 samples\sensor.zeprofile，应用后在回放页打开 samples\sensor.zcap。
   试完后回到 Ctrl+9，选择文本数字并应用。连接和发送需要手动发起。

@@ -11,7 +11,17 @@
   <img src="docs/media/workbench.png" alt="ZeroEmbed 串口与波形，内置模拟设备输出三路实时数据">
 </picture>
 
-## 1.2 新功能
+## 1.3 新功能
+
+- **阶跃对比**　在两份记录里选择指令、反馈和跳变点。对齐风扇响应，看哪组超调小、哪组到达目标快。附[模拟原始响应](samples/fan-step.csv)与[带设备时钟的对照记录](samples/fan-timed.csv)。
+- **采样时序**　C99 库加入 `ze_timed_csv`，同时保留序号、板端采样时间和主机收包时间。用间隔曲线区分批量收包与采样抖动。
+- **Modbus 点表**　[CSV 点表](samples/points.csv)同时支持 RTU 和标准 Modbus TCP。只读 01 到 04，顺序轮询、换算工程量、显示上次有效时间，可随设备配置保存。
+
+| [对齐两组阶跃](docs/media/steps.png) | [核对采样时刻](docs/media/timing.png) |
+| --- | --- |
+| ![阶跃 A/B 对比](docs/media/steps.png) | ![采样和接收时间间隔](docs/media/timing.png) |
+
+## 设备与协议
 
 - **设备与协议**　按 Ctrl+9 保存连接参数和指令。配置帧头、定长或变长、字节序与校验，点字段查看原始字节。应用 [传感器配置](samples/sensor.zeprofile) 再回放 [分包示例](samples/sensor.zcap)，直接画出温度与转速。
 - **自动测试**　先用「示例记录」验证回复和寄存器，再选择在线运行。每一步都有发送前预览，出错会停止后续步骤，可导出报告。
@@ -46,6 +56,8 @@
 | [设备与协议](docs/media/project.png) | 保存或导入设备配置、USB 序列号辅助匹配、二进制协议和解码预览 |
 | [自动测试](docs/media/checks.png) | 在线发送前确认，离线匹配、超时与数值范围检查、报告 |
 | [事件日志](docs/media/events.png) | 模块和级别筛选、错误行定位、波形与片段导出 |
+| [阶跃与时序](docs/media/steps.png) | 上升与下降、超调与调节时间、稳态误差、设备序号、回绕与疑似漏样 |
+| [Modbus 点表](docs/media/points.png) | CSV 点位定义、多区间只读轮询、RTU 或 MBAP、趋势和历史导出 |
 | [捕获回放](docs/media/replay.png) | 拖入 `.zcap` 或 [波形 CSV](docs/media/fan-step.png)，逐条或变速播放，按卷查看与合并导出 |
 | [Modbus RTU](docs/media/rtu.png) | 01 到 04 单次或连续读取，总线监视、变化标记、选中行趋势和异常解析 |
 | [字节与校验](docs/media/bytes.png) | HEX、UTF-8、Base64、C 数组，九种校验，四种字节序和 float32 |
@@ -104,10 +116,12 @@ ctest --test-dir build/native -C Release --output-on-failure
 ## 使用边界
 
 - 收发缓存最多 12000 条或 4 MiB，波形保留最近 30000 行。需要保存更长的会话时请在采集前按 Ctrl+R。单次上限为 1 GiB 原始字节，实际文件还包含时间戳、方向和 Base64 编码。日志里的每条记录对应一次 I/O，协议帧可能跨记录。
-- RTU 面板仅提供读取。TCP 连接传输原始字节，不支持带 MBAP 报头的 Modbus TCP。原始发送区可以写任意字节，发往实机前请确认含义。固件工具只转换本地文件。
+- 两个 Modbus 面板仅提供读取。连接透明串口桥时选择 RTU，直连标准 Modbus TCP 服务器时在点表页选择 MBAP。原始发送区可以写任意字节，发往实机前请确认含义。固件工具只转换本地文件。
 - 已做本地 TCP 联调、Cortex-M3 与 Arduino Uno 指令模拟。**尚未在实体开发板、USB 转串口或 RS-485 总线上验收。**
 
 ## 项目参考与许可
+
+阶跃、时间和点表的设计参考 [python-control](https://github.com/python-control/python-control)、[Teleplot](https://github.com/nesnes/teleplot)、[ModbusScope](https://github.com/ModbusScope/ModbusScope) 和 [PyModbus](https://github.com/pymodbus-dev/pymodbus)。计算口径见使用指南。
 
 设备配置、帧定义、应答匹配和日志过滤分别参考 [tio](https://github.com/tio/tio)、[QAmigo](https://github.com/QAmigo/QAmigo)、[TinyFrame](https://github.com/MightyPork/TinyFrame)、[pytest-embedded](https://github.com/espressif/pytest-embedded) 和 [EasyLogger](https://github.com/armink/EasyLogger) 的工作流程，在 ZeroEmbed 内独立实现。
 

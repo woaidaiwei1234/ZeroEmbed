@@ -36,7 +36,7 @@ namespace ZeroEmbed {
             DecodeResponse();
         }
         void PreviewRequest() {
-            if (IsReading()) return;
+            if (reading!=null || polling) return;
             requestBytes = null;
             requestText.Text = "";
             pollInfo.Text = "";
@@ -52,8 +52,9 @@ namespace ZeroEmbed {
             ShowRegisters();
             ReadingControls();
         }
-        bool IsReading() { return polling || reading != null; }
+        bool IsReading() { return polling || reading != null || pointRun; }
         void ReadingControls() {
+            PointControls();
             if (poll == null) return;
             bool busy = IsReading();
             int interval;
@@ -68,6 +69,7 @@ namespace ZeroEmbed {
             if (requestBytes != null) {
                 rtuWarning.Text = !valid ? "连续读取间隔应为 100 – 60000 ms。" :
                     !online ? "当前未连接，可粘贴完整的 HEX 响应进行离线解析。" :
+                    pointRun ? "正在等待点表的最后一条响应，当前不可重复发送。" :
                     polling ? "轮询中 · 等待响应后再计时，离页或出错即停。" :
                     reading != null ? "正在等待本次读取完成，不会发送下一个请求。" :
                     "仅发送 RTU 读取帧。超时 2 秒，离开页面自动停止连续读取。";
@@ -156,7 +158,7 @@ namespace ZeroEmbed {
             Notify(reading == null ? "连续读取已停止。" : "连续读取已停止，正在等待已发出的最后一帧。");
         }
         void StopReading() {
-            if (IsReading()) {
+            if (polling || reading != null) {
                 reading = null;
                 polling = false;
                 ResetResult("本次读取已停止。", true, true);

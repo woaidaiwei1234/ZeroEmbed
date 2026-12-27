@@ -77,6 +77,7 @@ class Distribution(unittest.TestCase):
             run(app / "ze.exe", "series", "samples/sensor.zcap", "../sensor.csv",
                 "--profile", "samples/sensor.zeprofile", cwd=app)
             run(app / "ze.exe", "test", "samples/bench.zcap", "samples/node.zetest", cwd=app)
+            run(app / "ze.exe", "points", "samples/points.csv", "tcp", cwd=app)
             run(app / "ze.exe", "step", "samples/fan-step.csv", "cmd_pct", "speed_pct", cwd=app)
             run(app / "ze.exe", "timing", "samples/fan-timed.csv", cwd=app)
             run(app / "ze.exe", "events", "samples/events.zcap", "ERROR", "motor", cwd=app)

@@ -1,0 +1,7 @@
+unit,fc,address,name,type,order,scale,offset,label
+1,3,0,通道一,i16,BE,1,0,%
+1,3,1,通道二,i16,BE,1,0,%
+1,3,2,通道三,i16,BE,1,0,%
+1,3,3,周期,u16,BE,1,0,ms
+1,3,4,上报使能,u16,BE,1,0,
+1,4,3,周期复核,u16,BE,0.001,0,s

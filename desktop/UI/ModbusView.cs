@@ -57,7 +57,7 @@ namespace ZeroEmbed {
             };
             regOrder.SelectionChanged += (s,e) => ShowRegisters();
             regType.SelectionChanged += (s,e) => ShowRegisters();
-            RtuExample();
+            if(pointRun)PreviewRequest();else RtuExample();
             return page;
         }
 

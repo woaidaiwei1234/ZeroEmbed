@@ -54,12 +54,18 @@ namespace ZeroEmbed {
                 throw new FormatException("请输入一条完整的 RTU 响应帧。");
             if (Bytes.Modbus(response) != 0) throw new FormatException("响应 CRC 不一致，请检查内容及低字节优先顺序。");
             if (response[0] != request[0]) throw new FormatException("响应站号与请求不符。");
+            return DecodeBody(request,response,response.Length-2);
+        }
+        // request and response start at the unit byte. The caller has already
+        // validated its own transport header/footer and the read range.
+        internal static Reply DecodeBody(byte[] request,byte[] response,int length) {
+            if(length<3)throw new FormatException("Modbus 响应过短。");
             if (response[1] == (request[1] | 128)) {
-                if (response.Length != 5 || response[2] == 0) throw new FormatException("异常响应无效。");
+                if (length != 3 || response[2] == 0) throw new FormatException("异常响应无效。");
                 return new Reply(response[2], 0);
             }
             if (response[1] != request[1]) throw new FormatException("响应功能码与请求不符。");
-            if (response[2] != ByteCount(request) || response.Length != response[2] + 5)
+            if (response[2] != ByteCount(request) || length != response[2] + 3)
                 throw new FormatException("响应字节数与所请求的数量不符。");
             int count = Read16(request, 4);
             var reply = new Reply(0, count);

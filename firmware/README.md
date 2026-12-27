@@ -39,6 +39,19 @@ if (n != 0) uart_write((const uint8_t *)line, n);
 
 可用 [telemetry.c](examples/telemetry.c) 中的 `report_named` 直接发送。每行 1 到 8 个通道，名称唯一，1 到 24 个 ASCII 字母、数字或 `_-./%`，首字符须为字母或数字。通道名字符串需以 NUL 结尾。一般情形预留 `38 * N + 1` 字节可覆盖最长名称和负数。输出缓冲区与输入分开。返回值含 LF、不含 NUL，返回 0 表示输入非法或空间不足，丢弃部分结果。
 
+### 采样时间与序号
+
+1.3 新增 `ze_timed_csv`。使用 `uint32_t` 序号、采样时刻（毫秒），其余规则与 `ze_named_csv` 一致。前缀最长 23 字节，包含分隔符。每次采样时就读取时钟并递增序号，即使发送失败也不回收序号。多字节计数器在 8 位 MCU 上读取时应由调用方保证一致性。
+
+```c
+const ze_channel data[] = {{"cmd", 50, 0}, {"rpm", 486, 0}};
+char text[64];
+size_t bytes = ze_timed_csv(text, sizeof text, 7, 240, data, 2);
+if (bytes) uart_write((const uint8_t *)text, bytes);
+```
+
+输出 `@7,240|cmd:50,rpm:486` 加 LF。计数器自然回绕，主机按无符号差分处理。测量时将采样时间随采样值一同送入队列，避免把发送时刻写成采样时刻。可直接改用 [report_timed](examples/telemetry.c)。
+
 电脑端可按名称选触发源。为了保留同一组曲线，请在一段采集内使用相同的通道名称与顺序。`INFO` 仍返回示例线协议的版本 `ZeroEmbed 1.0`。
 
 ## 直接跑一个节点

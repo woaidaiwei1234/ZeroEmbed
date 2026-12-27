@@ -33,7 +33,7 @@ namespace ZeroEmbed {
         void ConnectionDialog() {
             if (Recording) { Notify("请先停止录制，再切换设备。", true); return; }
             if (connection != null) { Notify("切换设备前请先断开当前连接。", true); return; }
-            var mode = U.Choice(lastMode, double.NaN, "串口   UART / USB 转串口", "TCP 客户端   原始字节流", "内置模拟设备").Id("Mode");
+            var mode = U.Choice(lastMode, double.NaN, "串口   UART / USB 转串口", "TCP 客户端   原始流 / Modbus TCP", "内置模拟设备").Id("Mode");
             var port = U.Choice(-1, double.NaN).Id("SerialPort");
             var found = new System.Collections.Generic.Dictionary<string,string>();
             var status = U.Note("");
@@ -72,7 +72,7 @@ namespace ZeroEmbed {
             var tcpGrid = U.Grid("a a", "2* 12 *");
             tcpGrid.Put(U.Field("IP 地址", ip));
             tcpGrid.Put(U.Field("端口", tcpPort), 0, 2);
-            tcpGrid.Put(U.Note("配套 ZeroNode 默认使用 127.0.0.1 和 37121 端口。仅连接你指定的设备，使用原始字节流。").Space(0, 14), 1, 0, 3);
+            tcpGrid.Put(U.Note("ZeroNode 使用 127.0.0.1 与 37121 端口（RTU 透传）。标准 Modbus TCP 请填服务端地址，连接后在点表页选择 MBAP。").Space(0, 14), 1, 0, 3);
             var info = U.Note("内置三路模拟信号。试试发送 PING、STOP 和 START，或在 Modbus RTU 页读取站号 1 的寄存器。不会打开串口或网络。");
             var body = U.Stack(U.Field("连接来源", mode), serialGrid.Space(0, 16), tcpGrid.Space(0,16), info.Space(0,16));
             Action show = delegate {

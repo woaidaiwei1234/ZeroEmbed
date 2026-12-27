@@ -26,7 +26,7 @@ source = (
 )
 resources = ("docs/GUIDE.md", "samples/bench.zcap", "samples/node.zecmd", "samples/layout.hex",
              "samples/fan-step.csv", "samples/fan-timed.csv", "samples/sensor.zcap", "samples/sensor.zeprofile", "samples/events.zcap",
-             "samples/node.zetest",
+             "samples/node.zetest", "samples/points.csv",
              "THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt")
 ui = ("MaterialDesignThemes.Wpf.dll", "MaterialDesignColors.dll", "Microsoft.Xaml.Behaviors.dll")
 

@@ -30,7 +30,7 @@ namespace ZeroEmbed {
             return new DeviceProject { Name=projectName,Mode=lastMode,Com=lastCom??"",Identity=usbIdentity,
                 Baud=Calc.Int(baudText,50,12000000), Bits=8-bitChoice,Parity=ParityNames[parityChoice],Stop=stopChoice+1,
                 Dtr=projectDtr,Rts=projectRts,Host=hostText,Port=Calc.Int(portText,1,65535),
-                Ending=ending.SelectedIndex,Book=commands,Protocol=plot.Protocol,Checks=planData };
+                Ending=ending.SelectedIndex,Book=commands,Protocol=plot.Protocol,Checks=planData,Points=pointData,UseMbap=useMbap };
         }
         static readonly string[] ParityNames={"None","Even","Odd","Mark","Space"};
         FrameworkElement ProjectView() {
@@ -106,7 +106,7 @@ namespace ZeroEmbed {
         void SyncProject() {
             if(draft==null)EditProject(CurrentProject(),false);
             else if(!hasDraft) {
-                draft.Book=commands;draft.Checks=planData;
+                draft.Book=commands;draft.Checks=planData;draft.Points=pointData;draft.UseMbap=useMbap;
                 DescribeCommands();
             }
         }
@@ -125,6 +125,7 @@ namespace ZeroEmbed {
             decoderMode.SelectedIndex=p.Protocol==null?0:1;
             if(p.Protocol!=null) SetFrameInputs(p.Protocol);
             DescribePort();DescribeCommands();
+            if(preview && p.Points.Length>0)projectDescription.Text+=" 附 "+PointTable.Parse(p.Points).Items.Length+" 个点位，使用 "+(p.UseMbap?"MBAP":"RTU")+"。";
             if(preview && p.Checks.Length>0) projectDescription.Text+=" 配置中包含测试步骤，应用时会替换当前用例。";
             SetTone(projectState,preview?"Orange":"Muted",preview?"仅预览 • 确认配置和指令后再应用":"取自当前设置，修改后请应用或另存。");
         }
@@ -136,7 +137,7 @@ namespace ZeroEmbed {
                 Stop=1+profileStop.SelectedIndex,Dtr=profileDtr.IsChecked==true,Rts=profileRts.IsChecked==true,
                 Host=profileHost.Text.Trim(),Port=Calc.Int(profileService.Text,1,65535),Ending=profileSuffix.SelectedIndex,
                 Protocol=decoderMode.SelectedIndex==1?FrameInputs():null,Book=draft.Book };
-            p.Checks=draft.Checks;
+            p.Checks=draft.Checks;p.Points=draft.Points;p.UseMbap=draft.UseMbap;
             if(!string.IsNullOrWhiteSpace(p.Checks))CheckPlan.Parse(p.Checks,p.Book);
             p.Validate();return p;
         }
@@ -163,6 +164,10 @@ namespace ZeroEmbed {
             if(!string.IsNullOrWhiteSpace(p.Checks)){
                 planData=p.Checks;
                 if(testInput!=null)testInput.Text=planData;
+            }
+            if(p.Points.Length>0){
+                pointData=p.Points;useMbap=p.UseMbap;
+                if(pointWire!=null){pointWire.SelectedIndex=useMbap?1:0;LoadPointMap();}
             }
             draft=p;hasDraft=false;
             SetProtocol(p.Protocol);

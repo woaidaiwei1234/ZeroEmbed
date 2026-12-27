@@ -6,7 +6,14 @@ ZeroEmbed pairs a portable Windows serial workbench with a small C99 library. St
 
 ![The workbench running with three simulated channels](docs/media/workbench-night.png)
 
-## What's new in 1.2
+## What's new in 1.3
+
+- **阶跃与时序** compares two step responses at their command edges. Pick reference and feedback channels, then select the edge, clock and settling band. [Sample B](samples/fan-timed.csv) deliberately includes packet batching, a gap, a repeated frame and counter wraps. Compare the two [interval traces](docs/media/timing.png).
+- The C99 function `ze_timed_csv` prefixes a named line with `@sequence,device_ms|`. The optional CSV header starts with `ms,@seq,@device_ms` and retains the PC clock alongside both unsigned 32-bit counters.
+- Open **Modbus 点表** with [points.csv](samples/points.csv) for sequential read-only RTU or MBAP transactions. Connect to the endpoint using F2 first. For Modbus TCP select **标准 TCP · MBAP**. The simulated device and ZeroNode use RTU.
+- Use `ze step samples/fan-step.csv cmd_pct speed_pct`, `ze timing samples/fan-timed.csv` and `ze points samples/points.csv tcp` for offline metrics and request previews.
+
+## Device profiles, tests and logs
 
 Use Ctrl+9 to open [a device profile](samples/sensor.zeprofile), review the fields and apply it before replaying [binary packets](samples/sensor.zcap). The same fixed or variable length decoder can run on live RX and across recording volumes. Open **自动测试** to verify recorded responses or explicitly confirm an online sequence. **事件日志** links severity and module filters to a local clip and the closest sample. Try [the thermal event recording](samples/events.zcap). CLI examples are in the [guide](docs/GUIDE.md).
 
@@ -40,7 +47,7 @@ The demos accept `PING`, `INFO`, `STOP`, `START` and `RATE 10` through `RATE 500
 
 ## Tools
 
-Ctrl+1 through Ctrl+8 select live data, replay, RTU reads, byte conversion and checksums, bit fields, firmware images, electronics calculators and the integration guide. RTU supports functions 01 to 04 over serial or a raw TCP bridge. Modbus TCP with an MBAP header is unsupported. Manual raw transmissions can change device state.
+Ctrl+1 through Ctrl+8 select live data, replay, RTU reads, byte conversion and checksums, bit fields, firmware images, electronics calculators and the integration guide. RTU supports functions 01 to 04 over serial or a raw TCP bridge. Use the separate register map page for native Modbus TCP. Manual raw transmissions can change device state.
 
 The offline CLI never opens a port and only writes new files. Run it in the extracted folder.
 

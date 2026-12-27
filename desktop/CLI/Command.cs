@@ -14,6 +14,7 @@ namespace ZeroEmbed {
   ze convert <input> <output.bin|.hex|.h> [--base address] [--fill byte]
   ze csv <input.zcap> <output.csv>
   ze test <input.zcap> <steps.zetest> [device.zeprofile]
+  ze points <points.csv> [rtu|tcp]
   ze step <input.csv|zcap> <command> <feedback> [band_pct [device_segment]]
   ze timing <input.csv|zcap> [report.csv]
   ze events <input.zcap> [LEVEL [module [text]]]
@@ -36,6 +37,14 @@ Existing files are never overwritten. No serial or network connection is opened.
                             Calc.Int(args[2],1,4), Calc.Int(args[3],0,65535), Calc.Int(args[4],1,2000))));
                         break;
                     case "inspect": case "convert": ProcessImage(args); break;
+                    case "points":
+                        if(args.Length<2 || args.Length>3 || args.Length==3 && args[2]!="tcp" && args[2]!="rtu")
+                            throw new FormatException(Usage);
+                        var points=PointTable.Parse(ProjectFile.Load(args[1],262144));
+                        int tx=0;
+                        foreach(var group in points.Groups)
+                            Console.WriteLine(group+"   "+Bytes.Hex(group.Request(args.Length==3 && args[2]=="tcp",++tx)));
+                        break;
                     case "step":
                         if(args.Length<4 || args.Length>6)throw new FormatException(Usage);
                         var analysis=AnalysisInput.Open(args[1]);

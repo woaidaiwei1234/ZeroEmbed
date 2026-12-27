@@ -23,10 +23,16 @@ namespace ZeroEmbed.Tests {
                     Flush();
                     Check(window.ActualHeight <= size.Height + 1 && window.ActualWidth <= size.Width + 1,
                         "Window exceeds the available work area");
-                    for (int i = 0; i < 12; ++i) {
+                    for (int i = 0; i < 13; ++i) {
                         Click("Nav" + i);
                         AssertControlsFit(window);
-                        if (size.Width == 900) Shot("min-" + i);
+                        if (size.Width == 900) {
+                            var nav=Get<Button>("Nav"+i);
+                            var glyph=nav.Content as MaterialDesignThemes.Wpf.PackIcon;
+                            Check(glyph!=null && nav.ActualWidth-nav.Padding.Left-nav.Padding.Right>=glyph.Width,
+                                "Compact nav has clipped icon "+i+" width="+nav.ActualWidth+" padding="+nav.Padding);
+                            Shot("min-" + i);
+                        }
                         if (i == 0) {
                             var send = Get<Button>("Send");
                             Check(send.TranslatePoint(new Point(0, send.ActualHeight), window).Y < window.ActualHeight);
@@ -48,7 +54,7 @@ namespace ZeroEmbed.Tests {
                 Click("Theme");
                 window.Width = 960;
                 window.Height = 640;
-                for (int i = 0; i < 12; ++i) {
+                for (int i = 0; i < 13; ++i) {
                     Click("Nav" + i);
                     AssertControlsFit(window);
                     Check(Visual<MaterialDesignThemes.Wpf.Card>(window), "Page missing Material surface " + i);

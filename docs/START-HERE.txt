@@ -1,0 +1,37 @@
+ZeroEmbed 1.0.0   |   Windows x64   |   MIT
+https://github.com/woaidaiwei1234/ZeroEmbed
+
+请先完整解压，再打开 ZeroEmbed.exe。需要 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。
+本版本没有代码签名。可在 GitHub Release 下载 SHA256SUMS.txt，核对压缩包的 SHA-256。
+
+不接板子也能用
+  1. 启动后看到三路模拟波形。点「冻结」，左键标记，移到另一点看时间差。
+  2. 发送框已填入 PING。点「发送」后，在筛选框输入 PONG。
+  3. 按 Ctrl+3，点「读取一次」。地址 3 对应 40 ms，地址 4 对应上报开关。
+  4. 按 Ctrl+2，打开 samples\bench.zcap。点「播放」查看记录，不会把数据发回设备。
+  5. 按 F1 可看板端接入说明。按 Ctrl+S 保存当前采集，关闭程序前请手动保存。
+
+独立 C 节点
+  保持 ZeroNode.exe 运行，按 F2 选 TCP 客户端，连接 127.0.0.1 的 37121 端口。
+  选择文本、LF，发送 STOP、PING、RATE 100、START。单独发送，每次点一次「发送」。
+  可以从「常用」导入 samples\node.zecmd。填入指令后需手动发送。
+  退出节点按 Ctrl+C。连接使用原始字节流。没有 MBAP 报头。
+
+实体串口
+  F2 选择串口并刷新。配套 Arduino 示例使用 115200、8N1。接线、电平和参数以设备手册为准。
+  部分板卡开串口会复位。本程序未做实板验收。原始串口发送可改变设备，请先核对指令。
+
+文件
+  ZeroEmbed.exe    主程序，无需先启动其他程序
+  ze.exe           离线命令行工具，运行 ze.exe --help 查看用法
+  ZeroNode.exe     可选的本机 TCP 模拟节点
+  firmware\        C99 源码、示例、测试和说明
+  samples\         采集记录、常用指令、带空洞的示例 HEX
+  docs\GUIDE.md    使用指南，可直接用文本编辑器打开
+  LICENSE          MIT 许可证
+
+Quick start
+  Launch ZeroEmbed.exe. Start in simulation, send PING and look for PONG.
+  Press F2 for serial or raw TCP. Ctrl+S saves the live capture.
+  The desktop interface is in Simplified Chinese. For English instructions see
+  https://github.com/woaidaiwei1234/ZeroEmbed/blob/main/README.en.md

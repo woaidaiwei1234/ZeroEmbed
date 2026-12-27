@@ -1,6 +1,7 @@
 /build/
 /dist/
 /qa/
+/node_modules/
 .vs/
 *.user
 *.suo

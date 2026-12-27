@@ -198,6 +198,7 @@ namespace ZeroEmbed {
             host.Child = pages[page];
             if (page == 1) PreparePlayback();
             if (page == 0) RefreshLive(true);
+            UpdateStatus();
         }
         void Notify(string text, bool error = false) {
             message.Text = text;

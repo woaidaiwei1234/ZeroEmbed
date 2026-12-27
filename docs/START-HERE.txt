@@ -1,15 +1,24 @@
-ZeroEmbed 1.0.0   |   Windows x64   |   MIT
+ZeroEmbed 1.1.0   |   Windows x64   |   MIT
 https://github.com/woaidaiwei1234/ZeroEmbed
 
 请先完整解压，再打开 ZeroEmbed.exe。需要 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。
+请让三个 DLL 与 ZeroEmbed.exe 保持在同一目录。运行时无需联网。
 本版本没有代码签名。可在 GitHub Release 下载 SHA256SUMS.txt，核对压缩包的 SHA-256。
 
 不接板子也能用
-  1. 启动后看到三路模拟波形。点「冻结」，左键标记，移到另一点看时间差。
+  1. 用滚轮放大波形，按住左键拖动平移。双击看全部，点「继续」跟随新数据。
   2. 发送框已填入 PING。点「发送」后，在筛选框输入 PONG。
-  3. 按 Ctrl+3，点「读取一次」。地址 3 对应 40 ms，地址 4 对应上报开关。
+  3. 按 Ctrl+3，点「连续读取」，选中一行查看趋势。地址 3 为周期，地址 4 为上报开关。
   4. 按 Ctrl+2，打开 samples\bench.zcap。点「播放」查看记录，不会把数据发回设备。
-  5. 按 F1 可看板端接入说明。按 Ctrl+S 保存当前采集，关闭程序前请手动保存。
+  5. 把 samples\fan-step.csv 拖入回放页，双击图表看全程。点「统计」检查超调峰值。
+  6. 按 F1 查看板端代码。按 Ctrl+S 保存当前内存数据，退出前请手动保存。
+
+长时录制
+  按 Ctrl+R 选择新文件，开始记录此后的原始收发，再按一次结束。
+  每卷上限为 12000 条或 4 MiB 原始数据。每次录制的总上限为 1 GiB 原始数据。
+  编码后文件更大，请留足空间。所有分卷请保留原名，放在同一目录。
+  在回放页点「最近录制」按卷查看。点「合并分卷」选首卷，导出连续的数值行。
+  只有打开主程序时使用模拟数据，实机连接与连续读需要手动发起。
 
 独立 C 节点
   保持 ZeroNode.exe 运行，按 F2 选 TCP 客户端，连接 127.0.0.1 的 37121 端口。
@@ -28,10 +37,12 @@ https://github.com/woaidaiwei1234/ZeroEmbed
   firmware\        C99 源码、示例、测试和说明
   samples\         采集记录、常用指令、带空洞的示例 HEX
   docs\GUIDE.md    使用指南，可直接用文本编辑器打开
-  LICENSE          MIT 许可证
+  LICENSE          ZeroEmbed 自有代码采用 MIT 许可证
+  THIRD-PARTY-NOTICES.txt    Material 组件、图标和字体的许可及署名
 
 Quick start
   Launch ZeroEmbed.exe. Start in simulation, send PING and look for PONG.
-  Press F2 for serial or raw TCP. Ctrl+S saves the live capture.
+  Keep the three DLLs with ZeroEmbed.exe. Press F2 for serial or raw TCP.
+  Ctrl+S saves the live buffer. Ctrl+R starts or stops a multi-file recording.
   The desktop interface is in Simplified Chinese. For English instructions see
   https://github.com/woaidaiwei1234/ZeroEmbed/blob/main/README.en.md

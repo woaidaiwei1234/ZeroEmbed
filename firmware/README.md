@@ -22,6 +22,25 @@ void app_poll(uint32_t now_ms, int16_t x, int16_t y, int16_t z) {
 
 `ze_csv` 接受有符号 16 位整数，末尾写入 LF 和 NUL，返回值包含 LF，不含 NUL。为 N 路预留至少 `7 * N + 1` 字节可以覆盖每个值为 `-32768` 的情况。返回 0 时丢弃此次输出。调试台另可直接接收带小数点或 UTF-8 名称的文本行。
 
+## 命名通道和小数
+
+1.1 新增 `ze_named_csv`。数值用带符号 32 位整数保存，`decimals` 表示从右边数的小数位数，范围为 0 到 9。无需浮点格式化。下面的调用产生 `temp_C:-0.05,bat_V:3.300,rpm:1200`，末尾带 LF。
+
+```c
+const ze_channel channels[] = {
+    {"temp_C", -5, 2},
+    {"bat_V", 3300, 3},
+    {"rpm", 1200, 0}
+};
+char line[64];
+size_t n = ze_named_csv(line, sizeof line, channels, 3);
+if (n != 0) uart_write((const uint8_t *)line, n);
+```
+
+可用 [telemetry.c](examples/telemetry.c) 中的 `report_named` 直接发送。每行 1 到 8 个通道，名称唯一，1 到 24 个 ASCII 字母、数字或 `_-./%`，首字符须为字母或数字。通道名字符串需以 NUL 结尾。一般情形预留 `38 * N + 1` 字节可覆盖最长名称和负数。输出缓冲区与输入分开。返回值含 LF、不含 NUL，返回 0 表示输入非法或空间不足，丢弃部分结果。
+
+电脑端可按名称选触发源。为了保留同一组曲线，请在一段采集内使用相同的通道名称与顺序。`INFO` 仍返回示例线协议的版本 `ZeroEmbed 1.0`。
+
 ## 直接跑一个节点
 
 **Arduino Uno**　C99 发布包内的 `ZeroEmbed/` 就是库根目录。可用 Arduino IDE 的「添加 .ZIP 库」导入，或把解压后的整个文件夹放到草图簿的 `libraries/`。打开 [SerialNode.ino](examples/SerialNode/SerialNode.ino)，三路输入来自计时器，可换成自己的采样函数。串口参数是 115200、8N1。无需接入外部传感器。

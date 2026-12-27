@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("ZeroEmbed")]
 [assembly: AssemblyProduct("ZeroEmbed")]
 [assembly: AssemblyCompany("woaidaiwei1234")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace ZeroEmbed {
     internal static class Program {
@@ -95,7 +95,7 @@ namespace ZeroEmbed {
                 tabs[i] = NavButton(index);
                 menu.Children.Add(tabs[i]);
             }
-            version = U.Text("v1.0.0   /   Windows x64", 11, "#8AA2B7").Space(14, 12, 0, 19);
+            version = U.Text("v1.1.0   /   Windows x64", 11, "#8AA2B7").Space(14, 12, 0, 19);
             tabs[7] = NavButton(7);
             sidebar.Put(U.Stack(new Border { Height = 1, Background = U.Paint("#2A4052") }.Space(8, 0, 8, 12),
                 tabs[7], version).Space(12, 0, 12), 3);

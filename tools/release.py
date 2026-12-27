@@ -1,4 +1,4 @@
-"""Build and test both packages on Windows. No network, upload or git operations."""
+"""Build and test on Windows. First GUI build restores pinned NuGet packages."""
 import argparse
 import hashlib
 import os
@@ -13,7 +13,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 build = root / "build"
 native = build / "msvc"
-version = "1.0.0"
+version = "1.1.0"
 win = f"ZeroEmbed-{version}-win-x64"
 library = f"ZeroEmbed-{version}-C99"
 # Explicit lists keep recordings, user data, compiler intermediates and test
@@ -24,7 +24,9 @@ source = (
     "examples/SerialNode/SerialNode.ino", "README.md", "CMakeLists.txt",
     "tests/core.c", "tests/node.c", "tests/loopback.py", "tests/uno.cjs", "tests/arm.py",
 )
-resources = ("docs/GUIDE.md", "samples/bench.zcap", "samples/node.zecmd", "samples/layout.hex")
+resources = ("docs/GUIDE.md", "samples/bench.zcap", "samples/node.zecmd", "samples/layout.hex",
+             "THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt")
+ui = ("MaterialDesignThemes.Wpf.dll", "MaterialDesignColors.dll", "Microsoft.Xaml.Behaviors.dll")
 
 
 def run(*args, cwd=root, timeout=300):
@@ -63,6 +65,7 @@ def package(out):
     firmware = {name: root / "firmware" / name for name in source}
     firmware["LICENSE"] = root / "LICENSE"
     windows = {name: root / name for name in resources}
+    windows.update({name: build / name for name in ui})
     windows.update({"ZeroEmbed.exe": build / "ZeroEmbed.exe", "ze.exe": build / "ze.exe",
                     "ZeroNode.exe": native / "Release/ZeroNode.exe", "LICENSE": root / "LICENSE",
                     "START-HERE.txt": root / "docs/START-HERE.txt"})

@@ -6,7 +6,7 @@ using System.Text;
 
 namespace ZeroEmbed {
     internal static class Command {
-        const string Usage = @"ZeroEmbed 1.0.0 | offline utilities
+        const string Usage = @"ZeroEmbed 1.1.0 | offline utilities
   ze crc <hex bytes>
   ze crc --text <UTF-8 string>
   ze rtu <unit> <function 1..4> <start> <count>

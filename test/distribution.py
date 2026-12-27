@@ -4,6 +4,7 @@ Usage: python test/distribution.py dist
 Requires build/Smoke.exe and the Windows test toolchain. Only test packages you built or trust.
 """
 import hashlib
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -14,8 +15,8 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 folder = Path(sys.argv[1]).resolve()
-win = "ZeroEmbed-1.0.0-win-x64"
-library = "ZeroEmbed-1.0.0-C99"
+win = "ZeroEmbed-1.1.0-win-x64"
+library = "ZeroEmbed-1.1.0-C99"
 portable = folder / (win + ".zip")
 board = folder / (library + ".zip")
 
@@ -42,7 +43,7 @@ class Distribution(unittest.TestCase):
                 self.assertNotIn("\\", name)
                 self.assertNotIn(":", name)
                 self.assertNotIn("..", name.split("/"))
-                self.assertNotIn(Path(name).suffix.lower(), [".dll", ".pdb", ".obj", ".pyc", ".log"])
+                self.assertNotIn(Path(name).suffix.lower(), [".pdb", ".obj", ".pyc", ".log"])
             archive.extractall(destination)
         base = Path(destination) / dirname
         self.assertEqual((base / "LICENSE").read_bytes(), (root / "LICENSE").read_bytes())
@@ -51,12 +52,23 @@ class Distribution(unittest.TestCase):
     def test_desktop(self):
         with tempfile.TemporaryDirectory(prefix="ZeroEmbed 解压 ") as temp:
             app = self.extract(portable, temp, win)
+            expected = {
+                "MaterialDesignThemes.Wpf.dll": "35ac0781e9069cd704998e20899aca939d22c38c7505c202765ac48bf39ee471",
+                "MaterialDesignColors.dll": "a382b005fd2a2a9a3774bee7ff13a07314e99af616ef0517bb94d36bc200fe6e",
+                "Microsoft.Xaml.Behaviors.dll": "7d365f17c1ae3f3135db73c3e76cedf40b175deec7771969aabc4acec9cf7ae6",
+            }
+            self.assertEqual(expected, {str(p.relative_to(app)): hashlib.sha256(p.read_bytes()).hexdigest()
+                                        for p in app.rglob("*.dll")})
+            for license_file in ("THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt"):
+                self.assertEqual((app / license_file).read_bytes(), (root / license_file).read_bytes())
             self.assertEqual({"ZeroEmbed.exe", "ze.exe", "ZeroNode.exe"},
                              {p.name for p in app.rglob("*.exe")})
             for file in ("START-HERE.txt", "docs/GUIDE.md", "firmware/src/zeroembed.h",
                          "firmware/examples/SerialNode/SerialNode.ino", "samples/node.zecmd"):
                 self.assertTrue((app / file).is_file(), file)
-            run(root / "build/Smoke.exe", app / "ZeroEmbed.exe", cwd=temp)
+            # Probe only the packaged DLLs, never the copies in the build tree.
+            smoke = shutil.copyfile(root / "build/Smoke.exe", Path(temp) / "Smoke.exe")
+            run(smoke, app / "ZeroEmbed.exe", cwd=temp)
             run(sys.executable, root / "test/cli.py", app / "ze.exe", cwd=temp)
             run(sys.executable, root / "firmware/tests/loopback.py", app / "ZeroNode.exe", cwd=temp)
             run(app / "ze.exe", "inspect", "samples/layout.hex", cwd=app)
@@ -69,7 +81,8 @@ class Distribution(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="C99 check ", dir=root / "build") as temp:
             src = self.extract(board, temp, "ZeroEmbed")
             self.assertFalse(list(src.rglob("*.exe")))
-            self.assertIn("version=1.0.0", (src / "library.properties").read_text("utf-8"))
+            self.assertFalse(list(src.rglob("*.dll")))
+            self.assertIn("version=1.1.0", (src / "library.properties").read_text("utf-8"))
             for folder_name in ("src", "examples", "tests"):
                 original = root / "firmware" / folder_name
                 for p in original.rglob("*"):

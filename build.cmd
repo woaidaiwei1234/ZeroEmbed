@@ -12,10 +12,15 @@ if not exist build mkdir build
 set "OPT=/nologo /utf8output /codepage:65001 /warnaserror+ /optimize+ /langversion:5 /platform:x64"
 set "WPF=/r:%FX%\WPF\PresentationCore.dll /r:%FX%\WPF\PresentationFramework.dll /r:%FX%\WPF\WindowsBase.dll /r:System.Xaml.dll /r:System.Drawing.dll"
 set "APP=desktop\Core\*.cs desktop\UI\*.cs /resource:desktop\UI\Theme.xaml,Theme /resource:samples\layout.hex,SampleImage /resource:firmware\examples\telemetry.c,Report"
-if /i "%~1"=="ui" goto ui
+if /i "%~1"=="ui" goto restore
 if /i "%~1"=="core" goto core
 "%CSC%" %OPT% /target:exe /out:build\ze.exe desktop\Core\*.cs desktop\CLI\*.cs || goto fail
 if /i "%~1"=="cli" goto ok
+:restore
+"%CSC%" %OPT% /r:System.IO.Compression.dll /target:exe /out:build\Restore.exe tools\Restore.cs || goto fail
+build\Restore.exe || goto fail
+set "WPF=%WPF% /r:build\MaterialDesignThemes.Wpf.dll /r:build\MaterialDesignColors.dll /r:build\Microsoft.Xaml.Behaviors.dll"
+if /i "%~1"=="ui" goto ui
 "%CSC%" %OPT% /r:System.Drawing.dll /target:exe /out:build\Icon.exe tools\Icon.cs || goto fail
 build\Icon.exe build\ZeroEmbed.ico || goto fail
 "%CSC%" %OPT% %WPF% /target:winexe /out:build\ZeroEmbed.exe /win32icon:build\ZeroEmbed.ico /win32manifest:desktop\app.manifest %APP% || goto fail

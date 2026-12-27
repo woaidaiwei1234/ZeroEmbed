@@ -13,6 +13,7 @@ namespace ZeroEmbed {
   ze inspect <file.bin|file.hex> [--base address] [--fill byte]
   ze convert <input> <output.bin|.hex|.h> [--base address] [--fill byte]
   ze csv <input.zcap> <output.csv>
+  ze series <first.zcap> <output.csv>
 
 Numbers are decimal, 0x hex or 0b binary. --base applies to BIN input only.
 Defaults: base address 0 and fill 0xFF. Hashes cover the flattened BIN.
@@ -31,6 +32,13 @@ Existing files are never overwritten. No serial or network connection is opened.
                             Calc.Int(args[2],1,4), Calc.Int(args[3],0,65535), Calc.Int(args[4],1,2000))));
                         break;
                     case "inspect": case "convert": ProcessImage(args); break;
+                    case "series":
+                        if (args.Length != 3 || !args[2].EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                            throw new FormatException(Usage);
+                        var stats = RecordingSeries.Export(args[1], args[2]);
+                        Console.WriteLine("ROWS=" + stats.Rows);
+                        Console.WriteLine("SKIPPED=" + stats.Skipped);
+                        break;
                     case "csv":
                         if (args.Length != 3 || !args[2].EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                             throw new FormatException(Usage);

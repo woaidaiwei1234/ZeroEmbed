@@ -74,16 +74,23 @@ namespace ZeroEmbed {
         public readonly string Source;
         public readonly Packet[] Records;
         public CaptureFile(Packet[] records, string source) {
-            if (source != "unknown" && source != "demo" && source != "tcp" && source != "serial")
-                throw new FormatException("未知的记录来源。");
+            Header(source);
             if (records.Length == 0) throw new FormatException("记录中没有数据。");
             Records = records;
             Source = source;
         }
+        public static string Header(string source) {
+            if (source != "unknown" && source != "demo" && source != "tcp" && source != "serial")
+                throw new FormatException("未知的记录来源。");
+            return "ZeroEmbed/1" + (source == "unknown" ? "" : "\t" + source);
+        }
+        public static void WritePacket(TextWriter writer, Packet p) {
+            writer.WriteLine(p.Ms.ToString(CultureInfo.InvariantCulture) + "\t" + p.Direction + "\t" +
+                Convert.ToBase64String(p.Data));
+        }
         public void Write(TextWriter writer) {
-            writer.WriteLine("ZeroEmbed/1" + (Source == "unknown" ? "" : "\t" + Source));
-            foreach (var p in Records) writer.WriteLine(p.Ms.ToString(CultureInfo.InvariantCulture) + "\t" +
-                p.Direction + "\t" + Convert.ToBase64String(p.Data));
+            writer.WriteLine(Header(Source));
+            foreach (var p in Records) WritePacket(writer, p);
         }
         public void WriteLog(TextWriter writer) {
             writer.WriteLine("ZeroEmbed  " + Source + "  /  elapsed  RX/TX  HEX");
@@ -160,6 +167,7 @@ namespace ZeroEmbed {
     }
 
     internal sealed class Telemetry {
+        public event Action<Sample, string[]> Parsed;
         readonly Queue<Sample> history = new Queue<Sample>();
         readonly byte[] line = new byte[1024];
         static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
@@ -236,20 +244,21 @@ namespace ZeroEmbed {
                 history.Clear();
                 Names = names;
             }
-            history.Enqueue(new Sample(ms, values));
+            var sample = new Sample(ms, values);
+            if (Parsed != null) Parsed(sample, Names);
+            history.Enqueue(sample);
             if (history.Count > 30000) { history.Dequeue(); ++Replaced; }
             return true;
         }
         public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {
             if (samples.Length == 0) throw new FormatException("暂无可导出的数值行。");
-            writer.Write("ms");
-            foreach (string label in WaveCsv.Headers(names, samples[0].Values.Length)) writer.Write("," + label);
+            writer.WriteLine("ms," + string.Join(",", WaveCsv.Headers(names, samples[0].Values.Length)));
+            foreach (var sample in samples) WriteRow(writer, sample);
+        }
+        public static void WriteRow(TextWriter writer, Sample sample) {
+            writer.Write(sample.Ms.ToString(CultureInfo.InvariantCulture));
+            foreach (double v in sample.Values) writer.Write("," + v.ToString("R", CultureInfo.InvariantCulture));
             writer.WriteLine();
-            foreach (var sample in samples) {
-                writer.Write(sample.Ms.ToString(CultureInfo.InvariantCulture));
-                foreach (double v in sample.Values) writer.Write("," + v.ToString("R", CultureInfo.InvariantCulture));
-                writer.WriteLine();
-            }
         }
     }
 }

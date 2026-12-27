@@ -70,6 +70,22 @@ class Console(unittest.TestCase):
             source.write_text("invalid")
             cli("csv", source, Path(tmp) / "bad.csv", expect=2)
 
+    def test_series(self):
+        with tempfile.TemporaryDirectory(prefix="ZeroEmbed 分卷 ") as tmp:
+            source, dest = Path(tmp) / "test.zcap", Path(tmp) / "data.csv"
+            source.write_bytes(b"ZeroEmbed/1\tserial\n50\tRX\tMSw=\n")
+            end = Path(tmp) / "test.0003.zcap"
+            end.write_bytes(b"ZeroEmbed/1\tserial\n99\tRX\tMyw0Cg==\n")
+            cli("series", source, dest, expect=2)
+            self.assertFalse(dest.exists())
+            (Path(tmp) / "test.0002.zcap").write_bytes(b"ZeroEmbed/1\tserial\n78\tRX\tMgo=\n")
+            self.assertIn("ROWS=2", cli("series", source, dest))
+            cli("series", source, dest, expect=1)
+            self.assertEqual(dest.read_text("utf-8-sig"), "ms,CH1,CH2\n78,1,2\n99,3,4\n")
+            end.write_bytes(b"ZeroEmbed/1\tserial\n99\tRX\tMwo=\n")
+            cli("series", source, Path(tmp) / "mixed.csv", expect=2)
+            self.assertEqual(4, len(list(Path(tmp).iterdir())))
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

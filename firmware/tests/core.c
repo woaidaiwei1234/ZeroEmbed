@@ -91,6 +91,43 @@ static void lines(void) {
     CHECK(ze_csv(out, sizeof out, NULL, 0) == 0);
 }
 
+static void named_csv(void) {
+    ze_channel values[] = {{"temp_C", -5, 2}, {"bat_V", 3300, 3},
+                           {"rpm", 1200, 0}, {"offset", INT32_MIN, 9}};
+    char out[112];
+    const char expected[] = "temp_C:-0.05,bat_V:3.300,rpm:1200,offset:-2.147483648\n";
+    size_t n, i;
+    n = ze_named_csv(out, sizeof out, values, 4);
+    CHECK(n == sizeof expected - 1 && !strcmp(out, expected));
+    for (i = 0; i < sizeof expected; ++i) {
+        memset(out, 0x55, sizeof out);
+        CHECK(ze_named_csv(out, i, values, 4) == 0 && out[i] == 0x55);
+    }
+    CHECK(ze_named_csv(out, sizeof expected, values, 4) == n);
+    CHECK(!ze_named_csv(out, sizeof out, values, 9));
+    CHECK(!ze_named_csv(out, sizeof out, NULL, 1));
+    CHECK(!ze_named_csv(NULL, sizeof out, values, 1));
+    values[1].name = values[0].name;
+    CHECK(!ze_named_csv(out, sizeof out, values, 2));
+    values[0].name = "1234567890123456789012345";
+    CHECK(!ze_named_csv(out, sizeof out, values, 1));
+    values[0].name = "bad,name";
+    CHECK(!ze_named_csv(out, sizeof out, values, 1));
+    values[0].name = "-bad";
+    CHECK(!ze_named_csv(out, sizeof out, values, 1));
+    values[0].name = NULL;
+    CHECK(!ze_named_csv(out, sizeof out, values, 1));
+    values[0].name = "X";
+    values[0].decimals = 10;
+    CHECK(!ze_named_csv(out, sizeof out, values, 1));
+    values[0].decimals = 0;
+    values[0].value = INT32_MIN;
+    CHECK(ze_named_csv(out, sizeof out, values, 1) == 14 && !strcmp(out, "X:-2147483648\n"));
+    values[0].decimals = 9;
+    values[0].value = 0;
+    CHECK(ze_named_csv(out, sizeof out, values, 1) == 14 && !strcmp(out, "X:0.000000000\n"));
+}
+
 static void rtu(void) {
     const uint8_t *s = (const uint8_t *)"123456789";
     uint8_t req[] = {1, 3, 0, 0, 0, 2, 0xc4, 0x0b};
@@ -126,7 +163,7 @@ static void rtu(void) {
 }
 
 int main(void) {
-    fifo(); timing(); filter(); lines(); rtu();
+    fifo(); timing(); filter(); lines(); named_csv(); rtu();
     printf("C core: %u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

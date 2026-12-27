@@ -94,6 +94,13 @@ assert cpu.mem_read(obj, 8) == b'RATE 40\0'
 cpu.mem_write(storage, pack('<hhh', -32768, 0, 32767))
 assert invoke('ze_csv', dest, 16, storage, 3) == 15
 assert cpu.mem_read(dest, 16) == b'-32768,0,32767\n\0'
+cpu.mem_write(ram, b"temp_C\0bat_V\0rpm\0")
+for i, (offset, value, places) in enumerate([(0, -5, 2), (7, 3300, 3), (13, -2147483648, 0)]):
+    cpu.mem_write(storage + 12 * i, pack("<IiB3x", ram + offset, value, places))
+expected = b"temp_C:-0.05,bat_V:3.300,rpm:-2147483648\n"
+assert invoke("ze_named_csv", dest, len(expected), storage, 3) == 0
+assert invoke("ze_named_csv", dest, len(expected) + 1, storage, 3) == len(expected)
+assert cpu.mem_read(dest, len(expected) + 1) == expected + b"\0"
 
 def frame(body):
     return body + Crc16Modbus.calcbytes(body, byteorder='little')

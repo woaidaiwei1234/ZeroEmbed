@@ -105,3 +105,48 @@ size_t ze_csv(char *out, size_t capacity, const int16_t *values, size_t count) {
     out[pos] = '\0';
     return pos;
 }
+
+static int label_char(char c, size_t offset) {
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+        return 1;
+    return offset && (c == '_' || c == '-' || c == '.' || c == '/' || c == '%');
+}
+
+size_t ze_named_csv(char *out, size_t capacity, const ze_channel *channels, size_t count) {
+    size_t i, j, pos = 0;
+    if (!out || !channels || !count || count > 8) return 0;
+    for (i = 0; i < count; ++i) {
+        const char *label = channels[i].name;
+        const int32_t value = channels[i].value;
+        const uint8_t precision = channels[i].decimals;
+        uint32_t magnitude = value < 0 ? 0u - (uint32_t)value : (uint32_t)value;
+        char digits[10];
+        size_t n = 0;
+        if (!label || !*label || precision > 9) return 0;
+        for (j = 0; label[j]; ++j) {
+            if (j >= 24 || !label_char(label[j], j) || pos == capacity) return 0;
+            out[pos++] = label[j];
+        }
+        for (j = 0; j < i; ++j) {
+            const char *other = channels[j].name;
+            size_t k = 0;
+            while (label[k] && label[k] == other[k]) ++k;
+            if (label[k] == other[k]) return 0;
+        }
+        do {
+            digits[n++] = (char)('0' + magnitude % 10u);
+            magnitude /= 10u;
+        } while (magnitude || n <= precision);
+        /* Colon, sign, decimal point, digits, separator and trailing NUL. */
+        if (capacity - pos < n + 3u + (value < 0) + (precision != 0)) return 0;
+        out[pos++] = ':';
+        if (value < 0) out[pos++] = '-';
+        while (n) {
+            if (n == precision) out[pos++] = '.';
+            out[pos++] = digits[--n];
+        }
+        out[pos++] = i + 1 == count ? '\n' : ',';
+    }
+    out[pos] = '\0';
+    return pos;
+}

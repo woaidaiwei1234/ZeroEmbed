@@ -48,6 +48,17 @@ int ze_line_feed(ze_line *line, uint8_t byte);
  * On failure returns 0; do not transmit the partial output. */
 size_t ze_csv(char *out, size_t capacity, const int16_t *values, size_t count);
 
+/* Named fixed-point telemetry for the desktop scope. 1..8 unique names,
+ * Names: 1..24 ASCII letters/digits or _-./%, beginning with a letter or digit.
+ * value = 3300 and decimals = 3 prints 3.300. Up to 9 decimals.
+ * Same return convention as ze_csv. A capacity of 38 * count + 1 is sufficient. */
+typedef struct {
+    const char *name;
+    int32_t value;
+    uint8_t decimals;
+} ze_channel;
+size_t ze_named_csv(char *out, size_t capacity, const ze_channel *channels, size_t count);
+
 uint16_t ze_crc16_modbus(const uint8_t *data, size_t length);
 uint16_t ze_crc16_ccitt_false(const uint8_t *data, size_t length);
 uint32_t ze_crc32(const uint8_t *data, size_t length); /* ISO-HDLC */

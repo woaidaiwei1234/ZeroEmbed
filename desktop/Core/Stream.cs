@@ -152,8 +152,8 @@ namespace ZeroEmbed {
             }
             return lo;
         }
-        public Telemetry PlotThrough(int count) {
-            var result = new Telemetry();
+        public Telemetry PlotThrough(int count, FrameSpec spec = null) {
+            var result = new Telemetry(spec);
             for (int i = 0; i < count; i++)
                 if (Records[i].Rx) result.Feed(Records[i].Ms, Records[i].Data);
             return result;
@@ -177,15 +177,20 @@ namespace ZeroEmbed {
         public int Count { get { return history.Count; } }
         public long Skipped { get; private set; }
         public long Replaced { get; private set; }
-        public Telemetry() { Clear(); }
+        public FrameDecoder Frames { get; private set; }
+        public FrameSpec Protocol { get; private set; }
+        public Telemetry(FrameSpec spec = null) { Configure(spec); }
+        public void Configure(FrameSpec spec) { Protocol = spec; Clear(); }
         public void Clear() {
             history.Clear();
             Names = new string[0];
             Skipped = Replaced = pos = 0;
+            Frames = Protocol == null ? null : new FrameDecoder(Protocol);
             invalid = false;
         }
         public Sample[] Snapshot() { return history.ToArray(); }
         public void Feed(long ms, byte[] data) {
+            if (Frames != null) { Frames.Feed(ms,data,Append); return; }
             foreach (byte b in data) {
                 if (b == 10 || b == 13) {
                     if (invalid) ++Skipped;
@@ -239,7 +244,11 @@ namespace ZeroEmbed {
                 if (!double.TryParse(field, NumberStyles.Float, CultureInfo.InvariantCulture, out values[i])
                     || double.IsNaN(values[i]) || Math.Abs(values[i]) > 1e15) return false;
             }
-            if (!names.SequenceEqual(Names)) {
+            Append(ms, values, names);
+            return true;
+        }
+        void Append(long ms, double[] values, string[] names) {
+            if (names != Names && !names.SequenceEqual(Names)) {
                 Replaced += history.Count;
                 history.Clear();
                 Names = names;
@@ -248,7 +257,6 @@ namespace ZeroEmbed {
             history.Enqueue(sample);
             if (history.Count > 30000) { history.Dequeue(); ++Replaced; }
             if (Parsed != null) Parsed(sample, Names);
-            return true;
         }
         public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {
             if (samples.Length == 0) throw new FormatException("暂无可导出的数值行。");

@@ -26,7 +26,8 @@ namespace ZeroEmbed {
             history.Clear();
             SetSource("模拟设备", true);
             outgoing.Text = "PING";
-            sendType.SelectedIndex = ending.SelectedIndex = 0;
+            sendType.SelectedIndex = 0;
+            ending.SelectedIndex = projectEnding;
             RefreshLive(true);
             UpdateStatus();
         }
@@ -124,7 +125,8 @@ namespace ZeroEmbed {
                     "位号从右侧的 0 起算。此处只做本地运算。",
                     "文件仅在本地解析，原文件保持不变。",
                     "输入使用标注单位，结果需结合器件手册复核。",
-                    "F2 选择连接，Ctrl+1 返回波形，Ctrl+S 保存当前采集。"
+                    "F2 选择连接，Ctrl+1 返回波形，Ctrl+S 保存当前采集。",
+                    "打开配置仅预览，应用后按 F2 手动连接。Ctrl+9 返回此页。"
                 };
                 message.Text = hints[Math.Max(active, 0)];
                 message.SetResourceReference(TextBlock.ForegroundProperty, "Muted");

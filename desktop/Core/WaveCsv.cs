@@ -15,7 +15,7 @@ namespace ZeroEmbed {
                 using (var reader = new StreamReader(input, new UTF8Encoding(false, true))) return Read(reader);
             }
         }
-        static bool Valid(string label) {
+        public static bool Valid(string label) {
             return !string.IsNullOrEmpty(label) && label.Length <= 24 && char.IsLetterOrDigit(label[0]) &&
                 label.All(c => char.IsLetterOrDigit(c) || "_-./%°".IndexOf(c) >= 0);
         }

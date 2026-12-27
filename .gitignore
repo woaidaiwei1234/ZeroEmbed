@@ -11,6 +11,7 @@
 !samples/*.zecmd
 __pycache__/
 *.zeprofile
+!samples/*.zeprofile
 *.log
 *.pdb
 .DS_Store

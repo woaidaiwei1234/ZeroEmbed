@@ -193,14 +193,14 @@ namespace ZeroEmbed {
                 if (index == parts) yield break;
             }
         }
-        public static RecordingSeries Export(string first, string destination) {
+        public static RecordingSeries Export(string first, string destination, FrameSpec protocol = null) {
             RecordingSeries stats = null;
-            SafeFile.Text(destination, w => stats = Csv(Read(first), w), true);
+            SafeFile.Text(destination, w => stats = Csv(Read(first), w, protocol), true);
             return stats;
         }
-        public static RecordingSeries Csv(IEnumerable<Packet> records, TextWriter output) {
+        public static RecordingSeries Csv(IEnumerable<Packet> records, TextWriter output, FrameSpec protocol = null) {
             var result = new RecordingSeries();
-            var parser = new Telemetry();
+            var parser = new Telemetry(protocol);
             string[] layout = null;
             parser.Parsed += (sample, names) => {
                 if (layout == null) {
@@ -213,7 +213,7 @@ namespace ZeroEmbed {
             };
             foreach (var packet in records) if (packet.Rx) parser.Feed(packet.Ms, packet.Data);
             if (result.Rows == 0) throw new FormatException("记录没有可导出的数值行。");
-            result.Skipped = parser.Skipped;
+            result.Skipped = parser.Frames == null ? parser.Skipped : parser.Frames.Bad;
             return result;
         }
     }

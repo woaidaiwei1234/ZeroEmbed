@@ -123,6 +123,7 @@ namespace ZeroEmbed {
             if (frozen != null) {
                 scopeCount.Text = "已冻结   ·   " + scope.Window.Count.ToString("N0") + " 点";
             } else if (trigger != null) scopeCount.Text = "等待 " + trigger;
+            else if (plot.Frames != null) scopeCount.Text = plot.Frames.Good + " 帧 / " + plot.Frames.Bad + " 错";
             else scopeCount.Text = plot.Count == 0 ? "等待数据" : plot.Names.Length + " 路   /   " +
                 (demo != null ? (1000.0 / demo.Period).ToString("0.#") + " Hz" : plot.Count.ToString("N0") + " 点");
             scopeCount.ToolTip = scopeCount.Text + "\n已忽略 " + plot.Skipped + " 行，移出 " + plot.Replaced + " 点。";

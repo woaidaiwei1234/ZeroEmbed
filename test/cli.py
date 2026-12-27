@@ -20,6 +20,17 @@ def cli(*args, expect=0):
 
 
 class Console(unittest.TestCase):
+    def test_frame_series(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "frames.csv"
+            src = sample.with_name("sensor.zcap")
+            profile = sample.with_name("sensor.zeprofile")
+            output = cli("series", src, path, "--profile", profile)
+            self.assertIn("ROWS=2", output)
+            result = path.read_text("utf-8-sig").splitlines()
+            self.assertEqual(["ms,温度_°C,转速_rpm", "15,24.1,790", "40,-12.3,790"], result)
+            cli("series", src, path, "--profile", profile, expect=1)
+
     def test_checksums(self):
         self.assertIn("CRC16_MODBUS=4B37", cli("crc", "--text", "123456789"))
         self.assertIn("CRC32=CBF43926", cli("crc", "313233", "343536373839"))

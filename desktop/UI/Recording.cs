@@ -108,8 +108,9 @@ namespace ZeroEmbed {
             merge.IsEnabled = false;
             U.Content(merge, "合并中…");
             try {
-                var stats = await Task.Run(() => RecordingSeries.Export(first, output));
-                Notify(string.Format("已导出 {0:N0} 行，跳过 {1:N0} 个非数值行。", stats.Rows, stats.Skipped));
+                var protocol = plot.Protocol;
+                var stats = await Task.Run(() => RecordingSeries.Export(first, output, protocol));
+                Notify(string.Format("已导出 {0:N0} 行，跳过 {1:N0} 个无效项。", stats.Rows, stats.Skipped));
             } catch (Exception ex) { Notify(ex.GetBaseException().Message, true); }
             finally { U.Content(merge, "合并分卷", "csv"); merge.IsEnabled = true; }
         }

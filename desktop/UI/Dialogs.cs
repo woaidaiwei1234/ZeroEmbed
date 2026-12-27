@@ -34,15 +34,19 @@ namespace ZeroEmbed {
             if (Recording) { Notify("请先停止录制，再切换设备。", true); return; }
             if (connection != null) { Notify("切换设备前请先断开当前连接。", true); return; }
             var mode = U.Choice(lastMode, double.NaN, "串口   UART / USB 转串口", "TCP 客户端   原始字节流", "内置模拟设备").Id("Mode");
-            var port = U.Choice(-1, double.NaN);
+            var port = U.Choice(-1, double.NaN).Id("SerialPort");
+            var found = new System.Collections.Generic.Dictionary<string,string>();
             var status = U.Note("");
             Action refresh = delegate {
                 try {
                     string selected = port.SelectedItem as string ?? lastCom;
-                    var names = SerialPort.GetPortNames().OrderBy(x => x.Length).ThenBy(x => x).ToArray();
+                    found=PortCatalog.List();
+                    var names = found.Keys.OrderBy(x => x.Length).ThenBy(x => x).ToArray();
+                    if(usbIdentity.Length>0) selected=CurrentProject().Match(found);
                     port.ItemsSource = names;
-                    if (names.Length > 0) port.SelectedIndex = Math.Max(Array.IndexOf(names, selected), 0);
+                    if (names.Length > 0) port.SelectedIndex = Math.Max(Array.IndexOf(names, selected), usbIdentity.Length>0 || !string.IsNullOrEmpty(selected)?-1:0);
                     status.Text = names.Length == 0 ? "未发现串口。接入设备后刷新，或切换至模拟设备。" :
+                        usbIdentity.Length>0 ? (selected==null?"未唯一匹配 USB 标识，请手动选择串口。":"已匹配适配器 "+usbIdentity+"，请核对板卡。"):
                         "连接前请核对电平、串口参数与设备端设置。部分板卡在打开串口时会复位。";
                 } catch (Exception ex) { status.Text = ex.Message; }
             };
@@ -59,8 +63,8 @@ namespace ZeroEmbed {
             serialGrid.Put(U.Field("数据位", bits).Space(0, 14), 1);
             serialGrid.Put(U.Field("校验位", parity).Space(0, 14), 1, 2);
             serialGrid.Put(U.Field("停止位", stop).Space(0, 14), 1, 4);
-            var dtr = new CheckBox { Content = "DTR", IsChecked = false }.Id("Dtr");
-            var rts = new CheckBox { Content = "RTS", IsChecked = false }.Id("Rts");
+            var dtr = new CheckBox { Content = "DTR", IsChecked = projectDtr }.Id("Dtr");
+            var rts = new CheckBox { Content = "RTS", IsChecked = projectRts }.Id("Rts");
             serialGrid.Put(U.Line(dtr, rts.Space(24), U.Text("无流控", 12, "Muted").Space(28)).Space(0, 18), 2, 0, 5);
             serialGrid.Put(status.Space(0, 14), 3, 0, 5);
             var ip = U.Input(hostText).Id("Host");
@@ -99,6 +103,8 @@ namespace ZeroEmbed {
                     stopChoice = stop.SelectedIndex;
                     var profile = new SerialSettings(name, speed, 8 - bitChoice, (string)parity.SelectedItem,
                         1 + stopChoice, dtr.IsChecked == true, rts.IsChecked == true);
+                    projectDtr=dtr.IsChecked==true;projectRts=rts.IsChecked==true;
+                    usbIdentity=found.ContainsKey(name)?found[name]:"";
                     lastCom = name;
                     baudText = speed.ToString();
                     ConnectDevice(name + " · " + speed, () => Link.Com(profile));

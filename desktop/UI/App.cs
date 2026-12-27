@@ -38,8 +38,8 @@ namespace ZeroEmbed {
     }
 
     internal sealed partial class Bench : Window {
-        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入" };
-        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book" };
+        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入", "设备与协议" };
+        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book", "project" };
         readonly Button[] tabs = new Button[Names.Length];
         readonly FrameworkElement[] pages = new FrameworkElement[Names.Length];
         readonly Grid layout = U.Grid("*", "196 *");
@@ -81,14 +81,15 @@ namespace ZeroEmbed {
             root = U.Box(layout, "Paper", 0, 0);
             Content = root;
             StateChanged += (s, e) => root.Padding = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
-            var sidebar = U.Grid("68 a * a", "*");
+            var sidebar = U.Grid("68 * a", "*");
             layout.Put(U.Box(sidebar, "Rail", 0, 0, false));
             var logo = U.Box(U.Icon("wave", "#FFFFFF", 25), "Action", 6, 12, false);
             brandName = U.Text("ZeroEmbed", 20, "Ink", true);
             brand = sidebar.Put(U.Line(logo, brandName.Space(10)).Space(19));
-            menu = sidebar.Put(new StackPanel().Space(12, 6, 12), 1);
+            menu = new StackPanel().Space(12, 5, 12);
+            sidebar.Put(U.Scroll(menu), 1);
             WindowChrome.SetIsHitTestVisibleInChrome(menu, true);
-            for (int i = 0; i < tabs.Length - 1; ++i) {
+            foreach (int i in new[] { 0, 1, 8, 2, 3, 4, 5, 6 }) {
                 int index = i;
                 if (i == 0 || i == 3) {
                     var group = U.Text(i == 0 ? "连接与采集" : "离线工具", 12, "Muted", true).Space(15, i == 0 ? 10 : 24, 0, 7);
@@ -101,7 +102,7 @@ namespace ZeroEmbed {
             version = U.Text("v1.1.0    ·    Windows x64", 12, "Muted").Space(14, 12, 0, 19);
             tabs[7] = NavButton(7);
             sidebar.Put(U.Stack(new Border { Height = 1 }.WithBg("Outline").Space(8, 0, 8, 12),
-                tabs[7], version).Space(12, 0, 12), 3);
+                tabs[7], version).Space(12, 0, 12), 2);
             var main = layout.Put(U.Grid("68 * 48", "*"), 0, 1);
             var top = U.Grid("*", "* a a");
             main.Put(U.Box(top, "Panel", 0, 0, false));
@@ -154,7 +155,7 @@ namespace ZeroEmbed {
         }
         Button NavButton(int i) {
             return U.Btn(Names[i], () => Navigate(i), "nav", Icons[i]).Id("Nav" + i)
-                .Hint(Names[i] + "  Ctrl+" + (i + 1));
+                .Hint(Names[i] + (i < 9 ? "  Ctrl+" + (i + 1) : ""));
         }
         void ResizeLayout() {
             if (ActualWidth < 1 || ActualHeight < 1) return;
@@ -170,6 +171,7 @@ namespace ZeroEmbed {
             foreach (var g in groups) g.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             host.Margin = compact ? new Thickness(12, 12, 12, 0) : new Thickness(20, 17, 20, 0);
             for (int i = 0; i < tabs.Length; ++i) {
+                tabs[i].Height = compact ? 38 : 42;
                 U.Content(tabs[i], compact ? "" : Names[i], Icons[i]);
                 tabs[i].HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             }
@@ -181,7 +183,7 @@ namespace ZeroEmbed {
             U.Content(themeButton, "", dark ? "sun" : "moon");
         }
         void Keys(object sender, KeyEventArgs e) {
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key >= Key.D1 && e.Key <= Key.D8)
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key >= Key.D1 && e.Key <= Key.D9)
                 Navigate(e.Key - Key.D1);
             else if (e.Key == Key.F1) Navigate(7);
             else if (e.Key == Key.F2) ConnectionDialog();
@@ -207,10 +209,12 @@ namespace ZeroEmbed {
                 tabs[i].FontWeight = i == page ? FontWeights.SemiBold : FontWeights.Normal;
             }
             if (pages[page] == null) {
-                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView };
+                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView, ProjectView };
                 pages[page] = views[page]();
             }
             host.Child = pages[page];
+            if (page != 7) tabs[page].BringIntoView();
+            if (page == 8) SyncProject();
             if (page == 1) PreparePlayback();
             if (page == 0) RefreshLive(true);
             UpdateStatus();

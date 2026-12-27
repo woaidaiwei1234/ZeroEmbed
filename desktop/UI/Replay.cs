@@ -161,7 +161,7 @@ namespace ZeroEmbed {
             playback = new Playback(packets);
             seeking = true;
             shown = 0;
-            replayPlot = new Telemetry();
+            replayPlot = new Telemetry(sourceName == "csv" ? null : plot.Protocol);
             replayScope.Reset();
             scrub.Maximum = packets.Length;
             frames.ItemsSource = packets.Select(p => new LogRow(p, replayOrigin != "csv")).ToArray();
@@ -178,7 +178,7 @@ namespace ZeroEmbed {
         }
         void ExportReplayCsv() {
             RunSafe(delegate {
-                var parsed = playback.PlotThrough(playback.Records.Length);
+                var parsed = playback.PlotThrough(playback.Records.Length, replayPlot.Protocol);
                 var all = parsed.Snapshot();
                 if (all.Length == 0) throw new FormatException("这份记录没有可导出的数值行。");
                 var path = ChooseSave("CSV 数值|*.csv", "replay-" + Timestamp() + ".csv");
@@ -224,6 +224,10 @@ namespace ZeroEmbed {
                 if (p.Rx) replayPlot.Feed(p.Ms, p.Data);
             }
             replayScope.Set(replayPlot.Snapshot(), replayPlot.Names);
+            if (replayPlot.Frames != null) {
+                frameKind.Text = replayPlot.Frames.Good + " 帧  /  " + replayPlot.Frames.Bad + " 错";
+                frameKind.ToolTip = "二进制协议 • 未配对字节 " + replayPlot.Frames.Pending;
+            }
             scrub.Value = shown;
             frames.SelectedIndex = shown - 1;
             frames.ScrollIntoView(frames.SelectedItem);

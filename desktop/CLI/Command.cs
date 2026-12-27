@@ -13,7 +13,7 @@ namespace ZeroEmbed {
   ze inspect <file.bin|file.hex> [--base address] [--fill byte]
   ze convert <input> <output.bin|.hex|.h> [--base address] [--fill byte]
   ze csv <input.zcap> <output.csv>
-  ze series <first.zcap> <output.csv>
+  ze series <first.zcap> <output.csv> [--profile device.zeprofile]
 
 Numbers are decimal, 0x hex or 0b binary. --base applies to BIN input only.
 Defaults: base address 0 and fill 0xFF. Hashes cover the flattened BIN.
@@ -33,9 +33,10 @@ Existing files are never overwritten. No serial or network connection is opened.
                         break;
                     case "inspect": case "convert": ProcessImage(args); break;
                     case "series":
-                        if (args.Length != 3 || !args[2].EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                        if ((args.Length != 3 && (args.Length != 5 || args[3] != "--profile")) || !args[2].EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                             throw new FormatException(Usage);
-                        var stats = RecordingSeries.Export(args[1], args[2]);
+                        var protocol = args.Length == 5 ? DeviceProject.Parse(ProjectFile.Load(args[4])).Protocol : null;
+                        var stats = RecordingSeries.Export(args[1], args[2], protocol);
                         Console.WriteLine("ROWS=" + stats.Rows);
                         Console.WriteLine("SKIPPED=" + stats.Skipped);
                         break;

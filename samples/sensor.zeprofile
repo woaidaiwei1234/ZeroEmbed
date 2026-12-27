@@ -1,0 +1,6 @@
+<ZeroEmbed version="1" name="温度与转速" mode="0" ending="0">
+  <Serial port="" usb="" baud="115200" bits="8" stop="1" parity="None" dtr="0" rts="0" />
+  <Tcp ip="127.0.0.1" port="37121" />
+  <Frame sync="AA 55" length="8" check="MODBUS" start="0">温度,2,i16,LE,0.1,0,°C
+转速,4,u16,BE,2,-10,rpm</Frame>
+</ZeroEmbed>

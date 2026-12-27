@@ -102,7 +102,7 @@ namespace ZeroEmbed {
             tabs[7] = NavButton(7);
             sidebar.Put(U.Stack(new Border { Height = 1 }.WithBg("Outline").Space(8, 0, 8, 12),
                 tabs[7], version).Space(12, 0, 12), 3);
-            var main = layout.Put(U.Grid("68 * 40", "*"), 0, 1);
+            var main = layout.Put(U.Grid("68 * 48", "*"), 0, 1);
             var top = U.Grid("*", "* a a");
             main.Put(U.Box(top, "Panel", 0, 0, false));
             top.Put(title.Space(22));
@@ -129,7 +129,7 @@ namespace ZeroEmbed {
             feedback = status.Put(new Md.Snackbar {
                 Name = "Feedback", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                 MinWidth = 0, MaxWidth = 620, Foreground = Brushes.White, FontSize = 12, CornerRadius = new CornerRadius(9),
-                IsHitTestVisible = false, Focusable = false, ClipToBounds = true
+                IsHitTestVisible = false, Focusable = false, ClipToBounds = true, Margin = new Thickness(0, -1, 0, -1)
             });
             status.Put(totals.Space(10), 0, 1);
 

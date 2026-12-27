@@ -40,7 +40,7 @@ namespace ZeroEmbed {
             disconnect.IsEnabled = demo != null || connection != null;
             recordButton.IsEnabled = online && !finishing;
             send.IsEnabled = cycle.IsEnabled = online;
-            if (!online) { StopCycle(); StopReading(); }
+            if (!online) { StopCycle(); StopReading(); Disarm(); }
         }
         void Disconnect() {
             if (connection != null) {
@@ -112,7 +112,7 @@ namespace ZeroEmbed {
                 message.SetResourceReference(TextBlock.ForegroundProperty, "Orange");
             } else {
                 string[] hints = {
-                    "左键标记时间，移动测量间隔，右键清除。双击记录可检查字节。",
+                    "滚轮缩放，拖动平移，双击查看全部。单击测量，右键清除。",
                     "回放不会发送数据。当前连接仍在后台接收。",
                     "从零开始填写协议地址。发送前请确认站号与设备说明。",
                     "数据只在本机转换。送入发送框后仍需手动发送。",

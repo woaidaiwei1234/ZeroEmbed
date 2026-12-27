@@ -39,14 +39,20 @@ namespace ZeroEmbed {
                 .Hint("选择 .zcap 首卷，把所有分卷的数值行连续导出为 CSV");
             top.Put(U.Line(recapture, saveReplay.Space(8), replayCsv.Space(8), merge.Space(8), openReplay.Space(8)), 0, 1);
             page.Put(top);
-            var display = U.Grid("* a", "*");
-            replayScope = new Scope { Seconds = 5 };
-            display.Put(replayScope);
+            var display = U.Grid("42 * a", "*");
+            replayScope = new Scope { Seconds = 5, Name = "ReplayScope" };
+            replayScope.Inspecting += StopPlayback;
+            var info = U.Grid("*", "* a").Space(17, 6, 16);
+            info.Put(U.Line(U.Icon("history", "#5AE7CC", 18), U.Text("回放波形", 15, "#F1F4FF", true).Space(8),
+                U.Text("滚轮缩放  ·  拖动平移", 12, "#B2C0DA").Space(14)));
+            info.Put(WaveTools(replayScope, "Replay"), 0, 1);
+            display.Put(info);
+            display.Put(replayScope, 1);
             var transport = U.Grid("*", "a * a");
             play = U.Btn("播放", PlayPause, "scope", "play").Id("Play");
             speed = U.Choice(2, 81, "0.25 ×", "0.5 ×", "1 ×", "2 ×", "4 ×");
             speed.MinHeight = 29;
-            speed.Background = U.Paint("#193345");
+            speed.Background = U.Paint("#2A344D");
             speed.Foreground = U.Paint("#E6F3FC");
             speed.BorderBrush = U.Paint("#284457");
             speed.SelectionChanged += (s,e) => { if (playing) AnchorPlayback(); };
@@ -61,7 +67,7 @@ namespace ZeroEmbed {
             scrub.ValueChanged += (s,e) => { if (!seeking) Seek((int)scrub.Value); };
             transport.Put(scrub.Space(14, 0, 14), 0, 1);
             transport.Put(timeReadout, 0, 2);
-            display.Put(transport.Space(16, 2, 18, 14), 1);
+            display.Put(transport.Space(16, 2, 18, 14), 2);
             page.Put(U.Card(display, "#141C30"), 2);
             var table = U.Grid("a 1 *", "*");
             var tools = U.Grid("*", "* a");

@@ -41,7 +41,7 @@ namespace ZeroEmbed {
         readonly TextBox outgoing = U.Input("PING", true, 196608).Id("Outgoing");
         readonly TextBox logFilter = U.Input("", false, 128).Id("Filter");
         readonly TextBlock scopeCount = U.Text("", 12, "#9DB9CB");
-        readonly Grid livePanel = U.Grid("1.22* 14 *", "*");
+        readonly Grid livePanel = U.Grid("1.18* 14 *", "*");
         readonly ListBox log = MakeLog().Id("Log");
         readonly ComboBox presentation = U.Choice(0, 88, "UTF-8", "HEX");
         readonly ComboBox sendType = U.Choice(0, 83, "文本", "HEX").Id("SendType");
@@ -81,11 +81,15 @@ namespace ZeroEmbed {
             return holder;
         }
         FrameworkElement LiveView() {
+            scope.Id("LiveScope");
+            scope.Inspecting += delegate { if (frozen == null && plot.Count > 0) Freeze(); };
+            scope.ViewChanged += delegate { if (frozen != null) UpdateScopeTitle(); };
+            plot.Parsed += CheckTrigger;
             var plotArea = U.Grid("52 *", "*");
             var top = U.Grid("*", "a * a").Space(18, 4, 15);
             var duration = U.Choice(1, 72, "2 s", "5 s", "10 s", "30 s", "60 s").Id("Duration");
             duration.MinHeight = 29;
-            duration.Background = U.Paint("#193345");
+            duration.Background = U.Paint("#2A344D");
             duration.Foreground = U.Paint("#E6F3FC");
             duration.BorderBrush = U.Paint("#284457");
             duration.Hint("显示最近时长，横轴为相对时间");
@@ -95,7 +99,8 @@ namespace ZeroEmbed {
             freeze = U.Btn("冻结", Freeze, "scope", "pause").Id("Freeze").Hint("只冻结波形，后台继续采集");
             lockY = U.Btn("锁定 Y 轴", LockScale, "scope").Id("Scale");
             expand = U.Btn("", ExpandScope, "scope", "expand").Id("ExpandScope").Hint("展开或还原波形");
-            top.Put(U.Line(duration, lockY.Space(7), freeze.Space(7),
+            triggerButton = U.Btn("", TriggerDialog, "scope", "trigger").Id("Trigger").Hint("设置单次阈值触发");
+            top.Put(U.Line(duration, WaveTools(scope, "Live").Space(7), lockY.Space(7), triggerButton.Space(7), freeze.Space(7),
                 U.Btn("导出 CSV", SaveCsv, "scope", "save").Id("SaveCsv").Space(7).Hint("导出当前保留的数值行，冻结时导出冻结快照"),
                 U.Btn("", SavePlot, "scope", "photo").Space(7).Hint("保存波形图为 PNG"), expand.Space(7)), 0, 2);
             plotArea.Put(top);
@@ -169,10 +174,14 @@ namespace ZeroEmbed {
         }
         void Freeze() {
             if (frozen == null && plot.Count == 0) { Notify("收到数值行后即可冻结。", true); return; }
-            frozen = frozen == null ? plot.Snapshot() : null;
-            frozenNames = frozen == null ? null : plot.Names;
-            if (frozen != null) scope.Set(frozen, plot.Names);
-            U.Content(freeze, frozen == null ? "冻结" : "继续", frozen == null ? "pause" : "play");
+            Disarm();
+            if (frozen == null) TakeFreeze();
+            else {
+                frozen = null;
+                frozenNames = null;
+                scope.Mark(null);
+                U.Content(freeze, "冻结", "pause");
+            }
             RefreshLive(true);
         }
         void LockScale() {
@@ -198,6 +207,7 @@ namespace ZeroEmbed {
             Notify("已清空采集缓存。");
         }
         void ResetData() {
+            Disarm();
             capture.Clear();
             recent.Clear();
             decoder.Reset();
@@ -265,9 +275,7 @@ namespace ZeroEmbed {
                 scope.Set(plot.Snapshot(), plot.Names);
                 lastSampleCount = plot.Count + plot.Replaced;
             }
-            scopeCount.Text = frozen != null ? "已冻结  ·  采集继续" :
-                plot.Count == 0 ? "等待数据" : plot.Names.Length + " 路   /   " +
-                (demo != null ? (1000.0 / demo.Period).ToString("0.#") + " Hz" : plot.Count.ToString("N0") + " 点");
+            UpdateScopeTitle();
             dataChanged = false;
         }
         void SavePlot() {

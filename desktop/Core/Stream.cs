@@ -245,9 +245,9 @@ namespace ZeroEmbed {
                 Names = names;
             }
             var sample = new Sample(ms, values);
-            if (Parsed != null) Parsed(sample, Names);
             history.Enqueue(sample);
             if (history.Count > 30000) { history.Dequeue(); ++Replaced; }
+            if (Parsed != null) Parsed(sample, Names);
             return true;
         }
         public static void WriteCsv(TextWriter writer, Sample[] samples, string[] names = null) {

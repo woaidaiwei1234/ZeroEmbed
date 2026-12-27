@@ -7,27 +7,36 @@ using System.Windows.Media;
 
 namespace ZeroEmbed {
     internal sealed class Scope : FrameworkElement {
-        static readonly string[] Colors = { "#54E3BA", "#FFBD68", "#69AEFF", "#E6A1FF", "#FF827E", "#D2E86D", "#7CE6F6", "#F9DDCE" };
+        static readonly string[] Colors = { "#5AE7CC", "#FFBD68", "#8CAFFF", "#E6A1FF", "#FF827E", "#D2E86D", "#7CE6F6", "#F9DDCE" };
         static readonly Typeface Normal = new Typeface(U.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         static readonly Typeface Mono = new Typeface(U.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         static readonly Typeface Value = new Typeface(U.Mono, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         readonly bool[] hidden = new bool[8];
-        readonly double[] mins = new double[8], maxes = new double[8];
+        public readonly WaveWindow Window = new WaveWindow();
+        public event Action Inspecting;
+        public event Action ViewChanged;
         Sample[] data = new Sample[0];
         string[] labels = new string[0];
         Rect plot;
-        Point? hover;
-        long start, end;
-        long? marker;
+        Point? hover, drag;
+        long dragStart;
+        bool moved;
+        Sample marker;
         int divisions = 5, seconds = 5;
         double legend, rowHeight;
+        long start { get { return Window.Start; } }
+        long end { get { return Window.End; } }
         public int Seconds {
             get { return seconds; }
-            set { seconds = value; UpdateBounds(); }
+            set { seconds = value; Window.Set(data, seconds * 1000L); UpdateBounds(); }
         }
+        public Scope() { Focusable = true; }
         public double High { get; private set; }
         public double Low { get; private set; }
-        public int First { get; private set; }
+        public int First { get { return Window.First; } }
+        public int Last { get { return Window.Last; } }
+        public long? Marker { get { return marker == null ? (long?)null : marker.Ms; } }
+        public string[] Labels { get { return labels; } }
         public bool Locked { get; private set; }
         public bool Enabled(int channel) { return !hidden[channel]; }
         public void Toggle(int channel) {
@@ -36,7 +45,7 @@ namespace ZeroEmbed {
             UpdateBounds();
         }
         public void HoldY(bool locked) {
-            Locked = locked && data.Length > 0;
+            Locked = locked && Window.Count > 0;
             UpdateBounds();
         }
         public void Reset() {
@@ -52,40 +61,35 @@ namespace ZeroEmbed {
             }
             data = values;
             labels = names;
+            Window.Set(values, seconds * 1000L);
             UpdateBounds();
         }
-        public int Nearest(long ms) {
-            int lo = First, hi = data.Length - 1;
-            while (lo < hi) {
-                int mid = (lo + hi) / 2;
-                if (data[mid].Ms < ms) lo = mid + 1;
-                else hi = mid;
-            }
-            if (lo > First && data[lo].Ms - ms > ms - data[lo - 1].Ms) --lo;
-            return lo;
+        public void Mark(Sample sample) { marker = sample; InvalidateVisual(); }
+        public int Nearest(long ms) { return Window.Nearest(ms); }
+        void Inspect() {
+            if (data.Length != 0 && Inspecting != null) Inspecting();
         }
+        public void Zoom(double scale, double pivot = -1) {
+            Inspect();
+            if (pivot < 0)
+                pivot = marker != null && marker.Ms >= start && marker.Ms <= end
+                    ? (marker.Ms - start) / (double)(end - start) : .5;
+            Window.Zoom(scale, pivot);
+            UpdateBounds();
+        }
+        public void Fit() { Inspect(); Window.Fit(); UpdateBounds(); }
+        public void Pan(long ms) { Inspect(); Window.Pan(ms); UpdateBounds(); }
         void UpdateBounds() {
             InvalidateVisual();
-            if (data.Length == 0) return;
-            end = data[data.Length - 1].Ms;
-            start = end - seconds * 1000;
-            First = 0;
-            while (First < data.Length - 1 && data[First].Ms < start) ++First;
+            if (ViewChanged != null) ViewChanged();
+            if (Window.Count == 0 || Locked) return;
             double lower = double.PositiveInfinity, upper = double.NegativeInfinity;
             for (int c = 0; c < labels.Length; ++c) {
-                mins[c] = double.PositiveInfinity;
-                maxes[c] = double.NegativeInfinity;
-                for (int i = First; i < data.Length; ++i) {
-                    double v = data[i].Values[c];
-                    if (v < mins[c]) mins[c] = v;
-                    if (v > maxes[c]) maxes[c] = v;
-                }
                 if (!hidden[c]) {
-                    lower = Math.Min(lower, mins[c]);
-                    upper = Math.Max(upper, maxes[c]);
+                    lower = Math.Min(lower, Window.Stats[c].Min);
+                    upper = Math.Max(upper, Window.Stats[c].Max);
                 }
             }
-            if (Locked) return;
             double mid = (lower + upper) / 2;
             double span = Math.Max(upper - lower, Math.Max(Math.Abs(mid) * 1e-10, 1e-15));
             if (upper == lower) span = Math.Max(Math.Abs(mid) * 0.2, 1);
@@ -138,37 +142,47 @@ namespace ZeroEmbed {
             double left = wideLabels ? 73 : 54;
             plot = new Rect(left, 14, legend - left - 24, h - 50);
             DrawGrid(dc);
-            int hot = hover.HasValue && plot.Contains(hover.Value) ? IndexAt(hover.Value.X) : data.Length - 1;
+            if (Window.Count == 0) {
+                Caption(dc, "这段时间没有采样 · 拖动平移或双击查看全部", plot.Left + plot.Width / 2,
+                    plot.Top + plot.Height / 2, "#CCDBF9", 14, .5, false);
+                return;
+            }
+            int hot = hover.HasValue && plot.Contains(hover.Value) ? IndexAt(hover.Value.X) : Last;
             dc.PushClip(new RectangleGeometry(new Rect(plot.Left, plot.Top - 2, plot.Width + 5, plot.Height + 4)));
             for (int c = 0; c < labels.Length; ++c) if (!hidden[c]) DrawTrace(dc, c, hot);
             dc.Pop();
             DrawLegend(dc, hot);
-            if (marker.HasValue && marker.Value >= start && marker.Value <= end) {
-                double x = X(marker.Value);
+            if (marker != null && marker.Ms >= start && marker.Ms <= end) {
+                double x = X(marker.Ms);
                 dc.DrawLine(Stroke("#CEDDE3", 1, true), new Point(x, plot.Top), new Point(x, plot.Bottom));
-                long delta = Math.Abs(data[hot].Ms - marker.Value);
-                var label = new Rect(plot.Left + 6, plot.Top + 6, 126, 23);
-                dc.DrawRoundedRectangle(U.Paint("#F02D495D"), null, label, 4, 4);
-                Caption(dc, "Δt " + delta + " ms", label.Left + 10, label.Top + 12, "#F1FAFF", 13);
+                long delta = Math.Abs(data[hot].Ms - marker.Ms);
+                string elapsed = "Δt " + delta + " ms" + (delta > 0 ? "   1/Δt " + Num(1000.0 / delta) + " Hz" : "");
+                double width = Math.Min(plot.Width - 10, 22 + elapsed.Length * 7.5);
+                var label = new Rect(plot.Left + 6, plot.Top + 6, width, 25);
+                dc.DrawRoundedRectangle(U.Paint("#F0374561"), null, label, 6, 6);
+                Caption(dc, elapsed, label.Left + 10, label.Top + 12, "#F1FAFF", 13, 0, true, false, width - 18);
             }
             if (hover.HasValue && plot.Contains(hover.Value)) {
                 double x = X(data[hot].Ms);
                 dc.DrawLine(Stroke("#75BBCCDE"), new Point(x, plot.Top), new Point(x, plot.Bottom));
-                double center = Math.Min(plot.Right - 46, Math.Max(plot.Left + 46, x));
-                dc.DrawRoundedRectangle(U.Paint("#324F64"), null, new Rect(center - 46, plot.Bottom + 6, 92, 22), 4, 4);
-                Caption(dc, (data[hot].Ms - end) + " ms", center, plot.Bottom + 17, "#FFFFFF", 12, .5);
+                double center = Math.Min(plot.Right - 57, Math.Max(plot.Left + 57, x));
+                dc.DrawRoundedRectangle(U.Paint("#324F64"), null, new Rect(center - 57, plot.Bottom + 6, 114, 22), 4, 4);
+                Caption(dc, data[hot].Ms + " ms", center, plot.Bottom + 17, "#FFFFFF", 12, .5);
             }
         }
         void DrawGrid(DrawingContext dc) {
-            var main = Stroke("#2A4557");
-            var sub = Stroke("#1A3648", 1, true);
-            int columns = seconds % 5 == 0 ? (plot.Width > 850 && seconds >= 10 ? 10 : 5) : 4;
+            var main = Stroke("#33415C");
+            var sub = Stroke("#23314A", 1, true);
+            int columns = Window.Manual ? (plot.Width > 900 ? 8 : 5)
+                : seconds % 5 == 0 ? (plot.Width > 850 && seconds >= 10 ? 10 : 5) : 4;
+            columns = (int)Math.Min(end - start, columns);
             for (int i = 0; i <= columns * 2; ++i) {
                 double x = Math.Round(plot.Left + plot.Width * i / (columns * 2)) + .5;
                 dc.DrawLine(i % 2 == 0 ? main : sub, new Point(x, plot.Top), new Point(x, plot.Bottom));
                 if (i % 2 == 0) {
-                    double secondsAgo = -seconds * (1.0 - i / (2.0 * columns));
-                    Caption(dc, secondsAgo.ToString("0.#", CultureInfo.InvariantCulture) + " s", x, plot.Bottom + 18, "#9AB3C3", 12, .5);
+                    double ms = start + (end - start) * i / (2.0 * columns) - (Window.Manual ? 0 : end);
+                    string text = (ms / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) + " s";
+                    Caption(dc, text, x, plot.Bottom + 18, "#B2C0DA", 12, .5);
                 }
             }
             for (int i = 0; i <= divisions * 2; i++) {
@@ -186,11 +200,11 @@ namespace ZeroEmbed {
             using (var g = path.Open()) {
                 g.BeginFigure(new Point(X(data[First].Ms), Y(data[First].Values[c])), false, false);
                 // Preserve narrow spikes when many samples share a screen pixel.
-                for (int i = First + 1; i < data.Length;) {
+                for (int i = First + 1; i <= Last;) {
                     int lo = i, hi = i, j = i + 1;
                     double x = X(data[i].Ms);
-                    if (data.Length - First > 2 * plot.Width) {
-                        while (j < data.Length && (int)X(data[j].Ms) == (int)x) {
+                    if (Window.Count > 2 * plot.Width) {
+                        while (j <= Last && (int)X(data[j].Ms) == (int)x) {
                             if (data[j].Values[c] < data[lo].Values[c]) lo = j;
                             if (data[j].Values[c] > data[hi].Values[c]) hi = j;
                             ++j;
@@ -208,7 +222,7 @@ namespace ZeroEmbed {
         }
         void DrawLegend(DrawingContext dc, int hot) {
             double w = ActualWidth, h = ActualHeight;
-            dc.DrawLine(Stroke("#294253"), new Point(legend, 9), new Point(legend, h - 23));
+            dc.DrawLine(Stroke("#344057"), new Point(legend, 9), new Point(legend, h - 23));
             rowHeight = Math.Min(87, (h - 22) / labels.Length);
             double x = legend + 17;
             for (int c = 0; c < labels.Length; ++c) {
@@ -221,30 +235,80 @@ namespace ZeroEmbed {
                 string value = hidden[c] ? "—" : Num(data[hot].Values[c]);
                 Caption(dc, value, w - 17, y, color, compact || value.Length > 5 ? 14 : 22, 1, true, true);
                 if (!compact) {
-                    string range = Num(mins[c]) + "   –   " + Num(maxes[c]);
+                    string range = Num(Window.Stats[c].Min) + "   –   " + Num(Window.Stats[c].Max);
+                    if (marker != null && marker.Ms >= start && marker.Ms <= end)
+                        range = "Δ " + Num(data[hot].Values[c] - marker.Values[c]);
                     Caption(dc, range, x + 15, top + rowHeight * .72, "#A0B8CA", 12, 0, true, false, w - x - 26);
                     if (c != labels.Length - 1)
-                        dc.DrawLine(Stroke("#233F51"), new Point(x, top + rowHeight), new Point(w - 17, top + rowHeight));
+                        dc.DrawLine(Stroke("#2B3952"), new Point(x, top + rowHeight), new Point(w - 17, top + rowHeight));
                 }
             }
             if (h - labels.Length * rowHeight > 48)
-                Caption(dc, "点击通道可隐藏", x, h - 23, "#90AABC", 12, 0, false);
+                Caption(dc, "单击通道切换显示", x, h - 23, "#90AABC", 12, 0, false);
+        }
+        protected override void OnMouseWheel(MouseWheelEventArgs e) {
+            Point p = e.GetPosition(this);
+            if (data.Length == 0 || !plot.Contains(p)) return;
+            Zoom(Math.Pow(1.4, -e.Delta / 120.0), (p.X - plot.Left) / plot.Width);
+            e.Handled = true;
         }
         protected override void OnMouseMove(MouseEventArgs e) {
-            hover = e.GetPosition(this);
-            Cursor = hover.Value.X >= legend ? Cursors.Hand : Cursors.Cross;
+            Point point = e.GetPosition(this);
+            hover = point;
+            if (drag.HasValue && IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed) {
+                double distance = point.X - drag.Value.X;
+                if (!moved && Math.Abs(distance) > SystemParameters.MinimumHorizontalDragDistance) {
+                    Inspect();
+                    dragStart = start;
+                    moved = true;
+                }
+                if (moved) {
+                    Cursor = Cursors.SizeWE;
+                    Window.Pan(dragStart - start - (long)Math.Round(distance * (end - start) / plot.Width));
+                    UpdateBounds();
+                    return;
+                }
+            }
+            Cursor = point.X >= legend ? Cursors.Hand : Cursors.Cross;
             InvalidateVisual();
         }
         protected override void OnMouseLeave(MouseEventArgs e) { hover = null; InvalidateVisual(); }
         protected override void OnMouseDown(MouseButtonEventArgs e) {
             if (data.Length == 0) return;
+            Focus();
             Point p = e.GetPosition(this);
             if (e.ChangedButton == MouseButton.Right) marker = null;
+            else if (e.ChangedButton != MouseButton.Left) return;
             else if (p.X >= legend && p.Y >= 8 && rowHeight > 0) {
                 int channel = (int)((p.Y - 8) / rowHeight);
                 if (channel < labels.Length) Toggle(channel);
-            } else if (plot.Contains(p)) marker = data[IndexAt(p.X)].Ms;
+            } else if (plot.Contains(p)) {
+                if (e.ClickCount >= 2) { marker = null; Fit(); }
+                else if (CaptureMouse()) { drag = p; moved = false; }
+            }
+            e.Handled = true;
             InvalidateVisual();
+        }
+        protected override void OnMouseUp(MouseButtonEventArgs e) {
+            if (e.ChangedButton != MouseButton.Left || !drag.HasValue) return;
+            if (!moved && Window.Count > 0) marker = data[IndexAt(drag.Value.X)];
+            ReleaseMouseCapture();
+            InvalidateVisual();
+            e.Handled = true;
+        }
+        protected override void OnLostMouseCapture(MouseEventArgs e) { drag = null; moved = false; Cursor = Cursors.Cross; }
+        protected override void OnKeyDown(KeyEventArgs e) {
+            long step = Math.Max(1, (end - start) / 5);
+            switch (e.Key) {
+                case Key.OemPlus: case Key.Add: Zoom(.5); break;
+                case Key.OemMinus: case Key.Subtract: Zoom(2); break;
+                case Key.Left: Pan(-step); break;
+                case Key.Right: Pan(step); break;
+                case Key.Home: Fit(); break;
+                case Key.Escape: Mark(null); break;
+                default: return;
+            }
+            e.Handled = true;
         }
     }
 }

@@ -9,13 +9,13 @@ namespace ZeroEmbed {
     internal sealed partial class Bench {
         string lastCom, baudText = "115200", hostText = "127.0.0.1", portText = "37121";
         int lastMode, bitChoice, stopChoice, parityChoice;
-        void Dialog(string caption, string confirm, UIElement content, Func<bool> accept) {
+        void Dialog(string caption, string confirm, UIElement content, Func<bool> accept, double width = 484) {
             var popup = new Window {
                 Title = caption, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize, WindowStyle = WindowStyle.ToolWindow,
                 ShowInTaskbar = false, SizeToContent = SizeToContent.Height, MaxHeight = SystemParameters.WorkArea.Height,
                 Background = (Brush)FindResource("Panel"), FontFamily = U.Font, FontSize = 14,
-                UseLayoutRounding = true, Width = 484
+                UseLayoutRounding = true, Width = Math.Min(width, SystemParameters.WorkArea.Width)
             };
             var error = U.Note("", "Error");
             var ok = U.Btn(confirm, delegate {

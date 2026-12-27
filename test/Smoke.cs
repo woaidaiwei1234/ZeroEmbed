@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -52,13 +53,24 @@ internal static class Smoke {
     static async void Run(string path) {
         try {
             Check(Get<TextBlock>("Source").Text.Contains("模拟"), "Unexpected automatic connection");
+            foreach (var name in new[] {"MaterialDesignThemes.Wpf", "MaterialDesignColors"}) {
+                var component = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == name);
+                Check(string.Equals(Path.GetDirectoryName(component.Location), Path.GetDirectoryName(path),
+                    StringComparison.OrdinalIgnoreCase), "UI component is outside of the portable folder: " + name);
+            }
+            Check(Get<Button>("Record").IsEnabled, "Recording is unavailable");
             int initial = Get<ListBox>("Log").Items.Count;
             await Await(() => Get<ListBox>("Log").Items.Count > initial);
-            Click("Freeze"); Click("Send"); Click("Theme");
+            Click("LiveZoomIn"); Click("LiveFit"); Click("Freeze"); Click("Send"); Click("Theme");
             Click("Nav1"); Click("Rewind"); Click("Play");
             await Await(() => Get<ListBox>("Frames").SelectedIndex > 0);
             Click("Nav2"); Click("Poll");
             Check(Get<ListBox>("Registers").Items.Count == 5, "Bad RTU reply");
+            Get<TextBox>("PollInterval").Text = "100";
+            Click("PollAuto");
+            await Await(() => Get<ListBox>("Bus").Items.Count >= 8);
+            Click("PollAuto");
+            Check(Get<Button>("Poll").IsEnabled, "Continuous reads did not stop");
             Click("Nav3");
             Get<TextBox>("ByteInput").Text = "31 32 33 34 35 36 37 38 39";
             Check(Get<TextBlock>("CrcModbus").Text == "4B37", "Bad CRC");
@@ -74,7 +86,7 @@ internal static class Smoke {
             Check(PrivateExtractIcons(path, 0, 48, 48, icons, new uint[1], 1, 0) == 1 && icons[0] != IntPtr.Zero,
                 "Executable has no embedded application icon");
             DestroyIcon(icons[0]);
-            Console.WriteLine("Release smoke passed: live capture, playback, RTU, CRC, bits, async HEX, I2C, guide, disconnect and icon");
+            Console.WriteLine("Release smoke passed: local Material DLLs, live zoom, replay, polling, CRC, bits, async HEX, I2C, guide, disconnect and icon");
         } catch (Exception ex) {
             Console.Error.WriteLine(ex);
             failed = 1;

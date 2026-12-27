@@ -66,8 +66,9 @@ class Distribution(unittest.TestCase):
             for file in ("START-HERE.txt", "docs/GUIDE.md", "firmware/src/zeroembed.h",
                          "firmware/examples/SerialNode/SerialNode.ino", "samples/node.zecmd"):
                 self.assertTrue((app / file).is_file(), file)
-            # Probe only the packaged DLLs, never the copies in the build tree.
-            smoke = shutil.copyfile(root / "build/Smoke.exe", Path(temp) / "Smoke.exe")
+            # WPF resolves loose XAML from the host's application base. Use the
+            # extracted directory as that base, with an unrelated working directory.
+            smoke = shutil.copyfile(root / "build/Smoke.exe", app / "Smoke.exe")
             run(smoke, app / "ZeroEmbed.exe", cwd=temp)
             run(sys.executable, root / "test/cli.py", app / "ze.exe", cwd=temp)
             run(sys.executable, root / "firmware/tests/loopback.py", app / "ZeroNode.exe", cwd=temp)

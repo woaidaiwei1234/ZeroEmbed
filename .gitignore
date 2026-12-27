@@ -1,0 +1,12 @@
+/build/
+/dist/
+/qa/
+.vs/
+*.user
+*.suo
+*.zcap
+*.zeprofile
+*.log
+*.pdb
+.DS_Store
+Thumbs.db

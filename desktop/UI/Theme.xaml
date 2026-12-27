@@ -215,6 +215,26 @@
       <ItemsPresenter/>
     </ScrollViewer>
   </ControlTemplate>
+  <DataTemplate x:Key="eventLine">
+    <Grid Margin="0,4">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="62"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="96"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock x:Name="kind" Text="{Binding Level}" Foreground="{DynamicResource Accent}" FontSize="13" FontWeight="SemiBold"/>
+      <TextBlock Grid.Column="1" Text="{Binding Module}" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" FontSize="13" FontWeight="SemiBold"/>
+      <TextBlock Grid.Column="2" Text="{Binding Stamp}" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="13"/>
+      <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Text}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" FontSize="14"/>
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Level}" Value="ERROR"><Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Error}"/></DataTrigger>
+      <DataTrigger Binding="{Binding Level}" Value="FATAL"><Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Error}"/></DataTrigger>
+      <DataTrigger Binding="{Binding Level}" Value="WARN"><Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Orange}"/></DataTrigger>
+      <DataTrigger Binding="{Binding Level}" Value="INFO"><Setter TargetName="kind" Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
   <DataTemplate x:Key="busFrame">
     <Grid ToolTip="{Binding Body}">
       <Grid.ColumnDefinitions>

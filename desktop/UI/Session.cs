@@ -41,7 +41,7 @@ namespace ZeroEmbed {
             disconnect.IsEnabled = demo != null || connection != null;
             recordButton.IsEnabled = online && !finishing;
             send.IsEnabled = cycle.IsEnabled = online;
-            if (!online) { StopCycle(); StopReading(); Disarm(); }
+            if (!online) { CancelChecks(); StopCycle(); StopReading(); Disarm(); }
             else if (poll != null) {
                 bus.Items.Clear();
                 SetResponse("");
@@ -100,6 +100,7 @@ namespace ZeroEmbed {
             } else if (wasHardware) {
                 // Events already queued before the write cannot be replies to it.
                 if (reading != null && ev.WriteToken == reading) RequestSent(ev.Packet.Ms);
+                CheckSent(ev.WriteToken, ev.Packet.Ms);
                 Record(ev.Packet);
             }
         }
@@ -126,7 +127,9 @@ namespace ZeroEmbed {
                     "文件仅在本地解析，原文件保持不变。",
                     "输入使用标注单位，结果需结合器件手册复核。",
                     "F2 选择连接，Ctrl+1 返回波形，Ctrl+S 保存当前采集。",
-                    "打开配置仅预览，应用后按 F2 手动连接。Ctrl+9 返回此页。"
+                    "打开配置仅预览，应用后按 F2 手动连接。Ctrl+9 返回此页。",
+                    "离线检查不会发送指令。在线运行需先确认清单，切换页面会取消余下步骤。",
+                    "仅分析接收方向的完整日志行。可截取选中事件周围的双向原始数据。"
                 };
                 message.Text = hints[Math.Max(active, 0)];
                 message.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -153,6 +156,7 @@ namespace ZeroEmbed {
             }
             if (repeat != null && now >= nextSend) RepeatOnce();
             CheckReading(now);
+            TickChecks(now);
             CheckRecording();
             if (active == 1) TickReplay();
             if (dataChanged && now - lastDraw >= 60) {
@@ -168,6 +172,7 @@ namespace ZeroEmbed {
                 int oldPeriod = demo.Period;
                 Record(new Packet(now, false, data));
                 if (reading != null && writeToken == reading) RequestSent(now);
+                CheckSent(writeToken, now);
                 byte[] response = demo.Receive(data, now);
                 if (response.Length > 0)
                     foreach (var part in new Packet(now, true, response).Chunks()) Record(part);

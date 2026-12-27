@@ -13,7 +13,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 build = root / "build"
 native = build / "msvc"
-version = "1.1.0"
+version = "1.2.0"
 win = f"ZeroEmbed-{version}-win-x64"
 library = f"ZeroEmbed-{version}-C99"
 # Explicit lists keep recordings, user data, compiler intermediates and test
@@ -25,7 +25,8 @@ source = (
     "tests/core.c", "tests/node.c", "tests/loopback.py", "tests/uno.cjs", "tests/arm.py",
 )
 resources = ("docs/GUIDE.md", "samples/bench.zcap", "samples/node.zecmd", "samples/layout.hex",
-             "samples/fan-step.csv", "samples/sensor.zcap", "samples/sensor.zeprofile",
+             "samples/fan-step.csv", "samples/sensor.zcap", "samples/sensor.zeprofile", "samples/events.zcap",
+             "samples/node.zetest",
              "THIRD-PARTY-NOTICES.txt", "licenses/Apache-2.0.txt")
 ui = ("MaterialDesignThemes.Wpf.dll", "MaterialDesignColors.dll", "Microsoft.Xaml.Behaviors.dll")
 

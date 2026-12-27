@@ -230,6 +230,7 @@ namespace ZeroEmbed {
                 rx += p.Data.Length;
                 plot.Feed(p.Ms, p.Data);
                 ProcessReply(p);
+                if (checkWait != null) checkWait.Receive(p);
             } else tx += p.Data.Length;
             string decoded = null;
             if (p.Rx) {

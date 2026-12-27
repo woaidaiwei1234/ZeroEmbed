@@ -11,7 +11,7 @@ if not exist "%CSC%" (
 if not exist build mkdir build
 set "OPT=/nologo /utf8output /codepage:65001 /warnaserror+ /optimize+ /langversion:5 /platform:x64"
 set "WPF=/r:%FX%\WPF\PresentationCore.dll /r:%FX%\WPF\PresentationFramework.dll /r:%FX%\WPF\WindowsBase.dll /r:System.Xaml.dll /r:System.Drawing.dll"
-set "APP=desktop\Core\*.cs desktop\UI\*.cs /resource:desktop\UI\Theme.xaml,Theme /resource:samples\layout.hex,SampleImage /resource:firmware\examples\telemetry.c,Report"
+set "APP=desktop\Core\*.cs desktop\UI\*.cs /resource:desktop\UI\Theme.xaml,Theme /resource:samples\layout.hex,SampleImage /resource:firmware\examples\telemetry.c,Report /resource:samples\bench.zcap,BenchSample /resource:samples\events.zcap,EventSample"
 if /i "%~1"=="ui" goto restore
 if /i "%~1"=="core" goto core
 "%CSC%" %OPT% /target:exe /out:build\ze.exe desktop\Core\*.cs desktop\CLI\*.cs || goto fail

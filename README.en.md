@@ -1,12 +1,16 @@
 # ZeroEmbed
 
-[简体中文](README.md) · [Windows x64 ZIP](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/ZeroEmbed-1.1.0-win-x64.zip) · [C99 library](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/ZeroEmbed-1.1.0-C99.zip) · [SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/SHA256SUMS.txt)
+[简体中文](README.md) · [Windows x64 ZIP](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-win-x64.zip) · [C99 library](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-C99.zip) · [SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/SHA256SUMS.txt)
 
 ZeroEmbed pairs a portable Windows serial workbench with a small C99 library. Stream sensor values, capture a conversation and inspect the bytes that produced an unexpected reading. The desktop interface is in Simplified Chinese. The CLI help and C headers are in English.
 
 ![The workbench running with three simulated channels](docs/media/workbench-night.png)
 
-## What's new in 1.1
+## What's new in 1.2
+
+Use Ctrl+9 to open [a device profile](samples/sensor.zeprofile), review the fields and apply it before replaying [binary packets](samples/sensor.zcap). The same fixed or variable length decoder can run on live RX and across recording volumes. Open **自动测试** to verify recorded responses or explicitly confirm an online sequence. **事件日志** links severity and module filters to a local clip and the closest sample. Try [the thermal event recording](samples/events.zcap). CLI examples are in the [guide](docs/GUIDE.md).
+
+## Record and inspect
 
 The desktop now uses [Material Design in XAML 5.4.0](https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit/releases/tag/v5.4.0). Keep the three DLLs next to the application. All runtime files are included.
 

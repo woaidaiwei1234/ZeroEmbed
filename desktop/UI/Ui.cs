@@ -177,6 +177,8 @@ namespace ZeroEmbed {
         static readonly Dictionary<string, K> Icons = new Dictionary<string, K> {
             { "wave", K.Pulse },
             { "project", K.FolderCogOutline },
+            { "tests", K.PlaylistCheck },
+            { "events", K.TextBoxSearchOutline },
             { "history", K.History },
             { "branch", K.Lan },
             { "code", K.CodeTags },

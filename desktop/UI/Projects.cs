@@ -30,7 +30,7 @@ namespace ZeroEmbed {
             return new DeviceProject { Name=projectName,Mode=lastMode,Com=lastCom??"",Identity=usbIdentity,
                 Baud=Calc.Int(baudText,50,12000000), Bits=8-bitChoice,Parity=ParityNames[parityChoice],Stop=stopChoice+1,
                 Dtr=projectDtr,Rts=projectRts,Host=hostText,Port=Calc.Int(portText,1,65535),
-                Ending=ending.SelectedIndex,Book=commands,Protocol=plot.Protocol };
+                Ending=ending.SelectedIndex,Book=commands,Protocol=plot.Protocol,Checks=planData };
         }
         static readonly string[] ParityNames={"None","Even","Odd","Mark","Space"};
         FrameworkElement ProjectView() {
@@ -106,7 +106,7 @@ namespace ZeroEmbed {
         void SyncProject() {
             if(draft==null)EditProject(CurrentProject(),false);
             else if(!hasDraft) {
-                draft.Book=commands;
+                draft.Book=commands;draft.Checks=planData;
                 DescribeCommands();
             }
         }
@@ -125,6 +125,7 @@ namespace ZeroEmbed {
             decoderMode.SelectedIndex=p.Protocol==null?0:1;
             if(p.Protocol!=null) SetFrameInputs(p.Protocol);
             DescribePort();DescribeCommands();
+            if(preview && p.Checks.Length>0) projectDescription.Text+=" 配置中包含测试步骤，应用时会替换当前用例。";
             SetTone(projectState,preview?"Orange":"Muted",preview?"仅预览 • 确认配置和指令后再应用":"取自当前设置，修改后请应用或另存。");
         }
         DeviceProject DraftProject() {
@@ -135,6 +136,8 @@ namespace ZeroEmbed {
                 Stop=1+profileStop.SelectedIndex,Dtr=profileDtr.IsChecked==true,Rts=profileRts.IsChecked==true,
                 Host=profileHost.Text.Trim(),Port=Calc.Int(profileService.Text,1,65535),Ending=profileSuffix.SelectedIndex,
                 Protocol=decoderMode.SelectedIndex==1?FrameInputs():null,Book=draft.Book };
+            p.Checks=draft.Checks;
+            if(!string.IsNullOrWhiteSpace(p.Checks))CheckPlan.Parse(p.Checks,p.Book);
             p.Validate();return p;
         }
         void OpenProject() {
@@ -157,6 +160,10 @@ namespace ZeroEmbed {
             baudText=p.Baud.ToString();bitChoice=8-p.Bits;parityChoice=Array.IndexOf(ParityNames,p.Parity);
             stopChoice=p.Stop-1;projectDtr=p.Dtr;projectRts=p.Rts;hostText=p.Host;portText=p.Port.ToString();
             projectEnding=ending.SelectedIndex=p.Ending;commands=p.Book;
+            if(!string.IsNullOrWhiteSpace(p.Checks)){
+                planData=p.Checks;
+                if(testInput!=null)testInput.Text=planData;
+            }
             draft=p;hasDraft=false;
             SetProtocol(p.Protocol);
             SetTone(projectState,"Success","已启用 "+p.Name+"  ·  "+(p.Protocol==null?"文本数字":"二进制帧")+"  ·  未发送数据");

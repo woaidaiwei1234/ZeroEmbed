@@ -80,13 +80,19 @@ internal static class Smoke {
             await Await(() => Get<TextBlock>("ImageCrc").Text == "F35E6BBD");
             Click("Nav6"); Click("Calc6");
             Check(Get<TextBlock>("CalcDetails").Text.Contains("0x79"), "Bad I2C address");
+            Click("Nav8"); Click("ProtocolPanel"); Click("PreviewFrame");
+            Check(Get<ListBox>("DecodedFields").Items.Count==2, "Frame decoding failed");
+            Click("Nav9"); Click("ExampleRun");
+            Check(Get<TextBlock>("RunStatus").Text.Contains("全部通过"), "Test replay failed");
+            Click("Nav10"); Click("EventSample");
+            Check(Get<TextBox>("EventDetails").Text.Contains("temp_C=85"), "Missing event sample");
             Click("Nav7"); Click("TryPing"); Click("Disconnect");
             Check(!Get<Button>("Send").IsEnabled, "Send available when disconnected");
             var icons = new IntPtr[1];
             Check(PrivateExtractIcons(path, 0, 48, 48, icons, new uint[1], 1, 0) == 1 && icons[0] != IntPtr.Zero,
                 "Executable has no embedded application icon");
             DestroyIcon(icons[0]);
-            Console.WriteLine("Release smoke passed: local Material DLLs, live zoom, replay, polling, CRC, bits, async HEX, I2C, guide, disconnect and icon");
+            Console.WriteLine("Release smoke passed: local Material DLLs, live zoom, replay, polling, CRC, bits, async HEX, I2C, guide, projects, checks, logs, disconnect and icon");
         } catch (Exception ex) {
             Console.Error.WriteLine(ex);
             failed = 1;

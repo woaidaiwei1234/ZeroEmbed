@@ -26,6 +26,8 @@ namespace ZeroEmbed {
             var x=new ListBox { BorderThickness=new Thickness(0), Background=Brushes.Transparent,
                 Padding=new Thickness(0), HorizontalContentAlignment=HorizontalAlignment.Stretch }.Id(id);
             x.SetResourceReference(Control.ForegroundProperty,"Ink");
+            x.ItemContainerStyle=(Style)Application.Current.Resources[typeof(ListBoxItem)];
+            x.Template=(ControlTemplate)Application.Current.Resources["logTemplate"];
             VirtualizingPanel.SetVirtualizationMode(x,VirtualizationMode.Recycling);
             ScrollViewer.SetHorizontalScrollBarVisibility(x,ScrollBarVisibility.Disabled);
             return x;

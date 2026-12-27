@@ -80,6 +80,15 @@ namespace ZeroEmbed.Tests {
             Eq("COM5",p2.Match(ports));
             Eq("",PortCatalog.UsbIdentity("VID_1A86&PID_7523","6&12abc&0&2"));
             Eq("VID_1234&PID_5678/ABCD",PortCatalog.UsbIdentity("vid_1234&pid_5678","abcd"));
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            PortCatalog.Record(ports,seen,"COM5","");
+            PortCatalog.Record(ports,seen,"COM5",p.Identity);
+            Eq("",ports["COM5"]);
+            PortCatalog.Record(ports,seen,"COM6",p.Identity);
+            Eq(p.Identity,ports["COM6"]);
+            PortCatalog.Record(ports,seen,"COM6","");
+            PortCatalog.Record(ports,seen,"COM6",p.Identity);
+            Eq("",ports["COM6"]);
         }
     }
 }

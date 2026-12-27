@@ -4,13 +4,13 @@
 
 ## Windows 便携包
 
-运行调试台只需 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。GUI 和 CLI 使用系统 Framework 编译器。首次构建 GUI 时，[Restore.cs](../tools/Restore.cs) 通过 HTTPS 下载 MaterialDesignThemes 5.4.0、MaterialDesignColors 5.4.0 和 Microsoft.Xaml.Behaviors.Wpf 1.1.142，无需另装 NuGet CLI。会核对每个包的 SHA-512 和 net462 DLL 的 SHA-256。后续优先使用 `build/` 中已验证的 DLL，其次使用 `build/nuget/` 中的包。`.\build.cmd cli` 和 `.\build.cmd core` 无需这些组件。完整打包还需 Visual Studio 2022 的 C++ 生成工具、Windows SDK、CMake 和 Python 3。1.1.0 的本地打包环境使用 Python 3.13。
+运行调试台只需 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。GUI 和 CLI 使用系统 Framework 编译器。首次构建 GUI 时，[Restore.cs](../tools/Restore.cs) 通过 HTTPS 下载 MaterialDesignThemes 5.4.0、MaterialDesignColors 5.4.0 和 Microsoft.Xaml.Behaviors.Wpf 1.1.142，无需另装 NuGet CLI。会核对每个包的 SHA-512 和 net462 DLL 的 SHA-256。后续优先使用 `build/` 中已验证的 DLL，其次使用 `build/nuget/` 中的包。`.\build.cmd cli` 和 `.\build.cmd core` 无需这些组件。完整打包还需 Visual Studio 2022 的 C++ 生成工具、Windows SDK、CMake 和 Python 3。1.2.0 的本地打包环境使用 Python 3.13。
 
 ```powershell
 .\build.cmd quick
 .\build.cmd
 python tools/release.py --check
-python tools/release.py --out dist/1.1.0
+python tools/release.py --out dist/1.2.0
 ```
 
 - `quick` 构建 `build\ZeroEmbed.exe`、`build\ze.exe` 及 GUI 运行库。无参数运行 `build.cmd` 会执行核心、WPF 和成品检查。单独运行时，若未设置 `ZE_NODE`，核心测试会略过外部 C 节点联调。
@@ -20,10 +20,10 @@ python tools/release.py --out dist/1.1.0
 
 ### 核对发布文件
 
-下载两个 ZIP 和 `SHA256SUMS.txt` 到同一个新目录，PowerShell 中可逐项比对。只下载其中一个时，直接运行 `Get-FileHash .\ZeroEmbed-1.1.0-win-x64.zip -Algorithm SHA256` 并对照对应行即可。校验和用于发现文件差异，本版本未做 Authenticode 签名。
+下载两个 ZIP 和 `SHA256SUMS.txt` 到同一个新目录，PowerShell 中可逐项比对。只下载其中一个时，直接运行 `Get-FileHash .\ZeroEmbed-1.2.0-win-x64.zip -Algorithm SHA256` 并对照对应行即可。校验和用于发现文件差异，本版本未做 Authenticode 签名。
 
 ```powershell
-$files = "ZeroEmbed-1.1.0-win-x64.zip", "ZeroEmbed-1.1.0-C99.zip"
+$files = "ZeroEmbed-1.2.0-win-x64.zip", "ZeroEmbed-1.2.0-C99.zip"
 $sums = Get-Content -LiteralPath .\SHA256SUMS.txt
 foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -32,18 +32,19 @@ foreach ($file in $files) {
 }
 ```
 
-### 1.1.0 的测试范围
+### 1.2.0 的测试范围
 
 | 层次 | 覆盖内容 |
 | --- | --- |
-| Windows 核心 | 55 项测试，完整打包时启用外部 C 节点。包括协议边界、分片和错误帧、时间顺序、文本解码、数值、位域、文件读写、记录容量和导出。 |
+| Windows 核心 | 63 项测试，完整打包时启用外部 C 节点。包括协议边界、分片和错误帧、时间顺序、文本解码、数值、位域、文件读写、记录容量和导出。 |
 | TCP 连续流 | 60000 行八通道数值，共 1968890 字节。比较原始收发内容与保存再读后的字节，验证最近 30000 个样本的保留顺序。该测试不测量硬件吞吐上限。 |
 | 分卷录制 | 加速生成 24 小时的模拟时间戳，每秒一行，包含首尾两个端点。合并 8 卷后逐行核对 86,401 行。另测 4 MiB 换卷、同名冲突、缺卷、跨卷半行和数据预算。此项不代表连续运行 24 小时。 |
 | 后台 I/O | 界面不消费队列时，通过 TCP 本机回环发送 1 MiB 随机数据和反向两字节，逐字节比较落盘结果。 |
 | 端到端联调 | WPF 连接单独进程中的 ZeroNode，发 RATE 25，同时录制连续上报与至少 6 次 RTU 轮询。核对发出的每一帧、寄存器周期和重新打开的记录数。 |
-| WPF | 29 项测试。覆盖 Material 组件和两种主题、串口配置、有限次发送、阈值触发、区间统计、分卷浏览、CSV 拖入逻辑、RTU 超时与异常、列对齐、异步固件读取与位域。覆盖 900 × 560、1140 × 665 和 1280 × 720 逻辑尺寸。 |
-| 应用程序集 | [Smoke.cs](../test/Smoke.cs) 在独立 STA 进程中加载成品，进入 WPF 消息循环，操作八个页面并验证图标。窗口由程序离屏创建。 |
-| 独立参考 | 5 组 CLI 测试，另用 12 种长度校验 6 种 CRC，5 组稀疏 Intel HEX 以 3 种填充字节与其他实现比对。 |
+| 设备与自动测试 | 工程往返、模拟的串口标识、多种字节序、二进制拆包与恢复、日志分片与片段回放。实际 TCP 回环验证分片回复、超时和停止后不再发送下一步。未接入 USB 设备实测。 |
+| WPF | 34 项测试。覆盖 Material 组件和两种主题、串口配置、有限次发送、阈值触发、区间统计、分卷浏览、CSV 拖入逻辑、RTU 超时与异常、列对齐、异步固件读取与位域。覆盖 900 × 560、1140 × 665 和 1280 × 720 逻辑尺寸。 |
+| 应用程序集 | [Smoke.cs](../test/Smoke.cs) 在独立 STA 进程中加载成品，进入 WPF 消息循环，操作所有工具页并验证图标。窗口由程序离屏创建。 |
+| 独立参考 | 7 组 CLI 测试，另用 12 种长度校验 6 种 CRC，5 组稀疏 Intel HEX 以 3 种填充字节与其他实现比对。 |
 | C 库 | 133 个基础检查点、27 个节点检查点和两次真实 TCP 连接。Windows 上使用 MSVC 与 MinGW GCC 交叉核对。 |
 | 指令模拟 | Cortex-M3 上调用 172 次，含定点命名通道的长度边界和逐字节比对，Arduino Uno 上执行示例的计时器和串口收发。 |
 

@@ -37,6 +37,7 @@ namespace ZeroEmbed {
         public int Mode, Baud=115200, Bits=8, Stop=1, Port=37121, Ending;
         public bool Dtr, Rts;
         public FrameSpec Protocol;
+        public string Checks="";
         public CommandBook Book=new CommandBook();
         public string Match(IDictionary<string,string> ports) {
             if (Identity.Length == 0) return ports.ContainsKey(Com) ? Com : null;
@@ -57,6 +58,7 @@ namespace ZeroEmbed {
         }
         public string Save() {
             Validate();
+            if(!string.IsNullOrWhiteSpace(Checks))CheckPlan.Parse(Checks,Book);
             var data=new StringBuilder();
             var settings=new XmlWriterSettings { Indent=true,OmitXmlDeclaration=true,NewLineChars="\n",NewLineHandling=NewLineHandling.Entitize };
             using (var w=XmlWriter.Create(data,settings)) {
@@ -76,6 +78,7 @@ namespace ZeroEmbed {
                     w.WriteAttributeString("kind",p.Kind.ToString());w.WriteAttributeString("ending",p.Ending.ToString());
                     w.WriteString(p.Text);w.WriteEndElement();
                 }
+                if (!string.IsNullOrWhiteSpace(Checks)) w.WriteElementString("Checks",Checks);
                 if (Protocol!=null) {
                     w.WriteStartElement("Frame");w.WriteAttributeString("sync",Bytes.Hex(Protocol.Sync));
                     w.WriteAttributeString("length",Protocol.Size);w.WriteAttributeString("check",Protocol.Check);
@@ -92,7 +95,7 @@ namespace ZeroEmbed {
             var root = ProjectFile.Root(xml);
             if (root.Name!="ZeroEmbed" || root.GetAttribute("version")!="1" ||
                 root.GetElementsByTagName("Serial").Count!=1 || root.GetElementsByTagName("Tcp").Count!=1 ||
-                root.GetElementsByTagName("Frame").Count>1 || root["Serial"]==null || root["Tcp"]==null)
+                root.GetElementsByTagName("Checks").Count>1 || root.GetElementsByTagName("Frame").Count>1 || root["Serial"]==null || root["Tcp"]==null)
                 throw new FormatException("请选择支持的 ZeroEmbed 配置文件。");
             var s=root["Serial"];var t=root["Tcp"];
             var p=new DeviceProject {
@@ -106,11 +109,13 @@ namespace ZeroEmbed {
                 var e=node as XmlElement;
                 if (e==null) throw new FormatException("配置中包含未识别的内容。");
                 if (e.Name=="Command") p.Book.Add(e.GetAttribute("name"),e.InnerText,N(e,"kind",0,1),N(e,"ending",0,3));
+                else if (e.Name=="Checks")p.Checks=e.InnerText;
                 else if (e.Name=="Frame") p.Protocol=new FrameSpec(e.GetAttribute("sync"),e.GetAttribute("length"),
                     e.GetAttribute("check"),N(e,"start",0,1023),e.InnerText);
                 else if (e.Name!="Serial" && e.Name!="Tcp") throw new FormatException("未知配置项 " + e.Name);
             }
             p.Validate();
+            if(!string.IsNullOrWhiteSpace(p.Checks)) CheckPlan.Parse(p.Checks,p.Book);
             return p;
         }
     }
@@ -122,12 +127,18 @@ namespace ZeroEmbed {
                 !Regex.IsMatch(instance,@"\A[\w.-]{1,128}\z")) return "";
             return (model+"/"+instance).ToUpperInvariant();
         }
+        // The registry can retain old entries. An unidentified adapter also
+        // counts as a candidate, so never guess when two entries share a COM.
+        internal static void Record(IDictionary<string,string> ports,ISet<string> seen,string port,string key) {
+            if(port!=null && ports.ContainsKey(port))ports[port]=seen.Add(port)?key:"";
+        }
         // A device-instance path containing '&' can be topology-derived. Do
         // not identify such an adapter as a unique board after replugging.
         public static Dictionary<string,string> List() {
             var ports = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach (var port in System.IO.Ports.SerialPort.GetPortNames()) ports[port]="";
             if (ports.Count==0) return ports;
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try {
                 using (var usb=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB")) {
                     if (usb==null) return ports;
@@ -138,19 +149,17 @@ namespace ZeroEmbed {
                                 using (var dev=model.OpenSubKey(id+@"\Device Parameters")) {
                                     if (dev==null) continue;
                                     var port=dev.GetValue("PortName") as string;
-                                    if (port==null || !ports.ContainsKey(port)) continue;
-                                    string key=UsbIdentity(name,id);
-                                    if (ports[port].Length==0) ports[port]=key;
-                                    else if (ports[port]!=key) ports[port]="?";
+                                    Record(ports,seen,port,UsbIdentity(name,id));
                                 }
                             }
                         }
                     }
                 }
+                return ports;
             } catch (UnauthorizedAccessException) { }
               catch (System.Security.SecurityException) { }
               catch (IOException) { }
-            foreach (string port in ports.Keys.ToArray()) if (ports[port]=="?") ports[port]="";
+            foreach (string port in ports.Keys.ToArray()) ports[port]="";
             return ports;
         }
     }

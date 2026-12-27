@@ -14,8 +14,8 @@ using Md = MaterialDesignThemes.Wpf;
 [assembly: AssemblyTitle("ZeroEmbed")]
 [assembly: AssemblyProduct("ZeroEmbed")]
 [assembly: AssemblyCompany("woaidaiwei1234")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace ZeroEmbed {
     internal static class Program {
@@ -38,8 +38,8 @@ namespace ZeroEmbed {
     }
 
     internal sealed partial class Bench : Window {
-        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入", "设备与协议" };
-        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book", "project" };
+        static readonly string[] Names = { "串口与波形", "捕获回放", "Modbus RTU", "字节与校验", "寄存器位", "固件转换", "电子计算", "板端接入", "设备与协议", "自动测试", "事件日志" };
+        static readonly string[] Icons = { "wave", "history", "branch", "code", "chip", "file", "calc", "book", "project", "tests", "events" };
         readonly Button[] tabs = new Button[Names.Length];
         readonly FrameworkElement[] pages = new FrameworkElement[Names.Length];
         readonly Grid layout = U.Grid("*", "196 *");
@@ -89,7 +89,7 @@ namespace ZeroEmbed {
             menu = new StackPanel().Space(12, 5, 12);
             sidebar.Put(U.Scroll(menu), 1);
             WindowChrome.SetIsHitTestVisibleInChrome(menu, true);
-            foreach (int i in new[] { 0, 1, 8, 2, 3, 4, 5, 6 }) {
+            foreach (int i in new[] { 0, 1, 8, 9, 10, 2, 3, 4, 5, 6 }) {
                 int index = i;
                 if (i == 0 || i == 3) {
                     var group = U.Text(i == 0 ? "连接与采集" : "离线工具", 12, "Muted", true).Space(15, i == 0 ? 10 : 24, 0, 7);
@@ -99,7 +99,7 @@ namespace ZeroEmbed {
                 tabs[i] = NavButton(index);
                 menu.Children.Add(tabs[i]);
             }
-            version = U.Text("v1.1.0    ·    Windows x64", 12, "Muted").Space(14, 12, 0, 19);
+            version = U.Text("v1.2.0    ·    Windows x64", 12, "Muted").Space(14, 12, 0, 19);
             tabs[7] = NavButton(7);
             sidebar.Put(U.Stack(new Border { Height = 1 }.WithBg("Outline").Space(8, 0, 8, 12),
                 tabs[7], version).Space(12, 0, 12), 2);
@@ -199,6 +199,7 @@ namespace ZeroEmbed {
             if (active == page) return;
             if (active == 1) StopPlayback();
             if (active == 2) StopPolling();
+            if (active == 9) CancelChecks();
             if (active == 0 && repeat != null) { StopCycle(); Notify("已停止定时发送。"); }
             active = page;
             title.Text = Names[page];
@@ -209,12 +210,13 @@ namespace ZeroEmbed {
                 tabs[i].FontWeight = i == page ? FontWeights.SemiBold : FontWeights.Normal;
             }
             if (pages[page] == null) {
-                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView, ProjectView };
+                Func<FrameworkElement>[] views = { LiveView, ReplayView, RtuView, BytesView, BitsView, ImageView, CalcView, GuideView, ProjectView, ChecksView, EventsView };
                 pages[page] = views[page]();
             }
             host.Child = pages[page];
             if (page != 7) tabs[page].BringIntoView();
             if (page == 8) SyncProject();
+            if (page == 10 && events == null) TakeEvents();
             if (page == 1) PreparePlayback();
             if (page == 0) RefreshLive(true);
             UpdateStatus();

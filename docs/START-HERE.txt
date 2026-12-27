@@ -1,4 +1,4 @@
-ZeroEmbed 1.1.0   |   Windows x64   |   MIT
+ZeroEmbed 1.2.0   |   Windows x64   |   MIT
 https://github.com/woaidaiwei1234/ZeroEmbed
 
 请先完整解压，再打开 ZeroEmbed.exe。需要 Windows x64 和 .NET Framework 4.8 或更高的 4.x 运行时。
@@ -12,6 +12,12 @@ https://github.com/woaidaiwei1234/ZeroEmbed
   4. 按 Ctrl+2，打开 samples\bench.zcap。点「播放」查看记录，不会把数据发回设备。
   5. 把 samples\fan-step.csv 拖入回放页，双击图表看全程。点「统计」检查超调峰值。
   6. 按 F1 查看板端代码。按 Ctrl+S 保存当前内存数据，退出前请手动保存。
+
+设备与协议
+  Ctrl+9 打开 samples\sensor.zeprofile，应用后在回放页打开 samples\sensor.zcap。
+  试完后回到 Ctrl+9，选择文本数字并应用。连接和发送需要手动发起。
+  自动测试页点「示例记录」先做离线检查。在线测试会发送预览中的实际字节，先核对设备。
+  事件日志页点「示例」，筛选 ERROR，查看故障前后波形并导出片段。
 
 长时录制
   按 Ctrl+R 选择新文件，开始记录此后的原始收发，再按一次结束。

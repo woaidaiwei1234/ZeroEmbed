@@ -31,6 +31,22 @@ class Console(unittest.TestCase):
             self.assertEqual(["ms,温度_°C,转速_rpm", "15,24.1,790", "40,-12.3,790"], result)
             cli("series", src, path, "--profile", profile, expect=1)
 
+    def test_run_offline(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            f = sample.with_name("bench.zcap")
+            steps = sample.with_name("node.zetest")
+            text = cli("test", f, steps)
+            self.assertIn("PASS", text)
+            self.assertIn("2/2", text)
+            (p / "wrong.zetest").write_text("range | HEX 01 03 00 00 00 05 85 C9 | REG 3 10 15 | 1000", encoding="utf-8")
+            text = cli("test", f, p / "wrong.zetest", expect=3)
+            self.assertIn("RANGE", text)
+            self.assertIn("40", text)
+            out = cli("events", sample.with_name("events.zcap"), "ERROR", "motor", "过高")
+            self.assertIn("温度过高", out)
+            self.assertNotIn("WARN", out)
+
     def test_checksums(self):
         self.assertIn("CRC16_MODBUS=4B37", cli("crc", "--text", "123456789"))
         self.assertIn("CRC32=CBF43926", cli("crc", "313233", "343536373839"))

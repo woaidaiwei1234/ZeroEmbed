@@ -6,13 +6,15 @@ using System.Text;
 
 namespace ZeroEmbed {
     internal static class Command {
-        const string Usage = @"ZeroEmbed 1.1.0 | offline utilities
+        const string Usage = @"ZeroEmbed 1.2.0 | offline utilities
   ze crc <hex bytes>
   ze crc --text <UTF-8 string>
   ze rtu <unit> <function 1..4> <start> <count>
   ze inspect <file.bin|file.hex> [--base address] [--fill byte]
   ze convert <input> <output.bin|.hex|.h> [--base address] [--fill byte]
   ze csv <input.zcap> <output.csv>
+  ze test <input.zcap> <steps.zetest> [device.zeprofile]
+  ze events <input.zcap> [LEVEL [module [text]]]
   ze series <first.zcap> <output.csv> [--profile device.zeprofile]
 
 Numbers are decimal, 0x hex or 0b binary. --base applies to BIN input only.
@@ -32,6 +34,19 @@ Existing files are never overwritten. No serial or network connection is opened.
                             Calc.Int(args[2],1,4), Calc.Int(args[3],0,65535), Calc.Int(args[4],1,2000))));
                         break;
                     case "inspect": case "convert": ProcessImage(args); break;
+                    case "events":
+                        if(args.Length<2 || args.Length>5) throw new FormatException(Usage);
+                        var log=LogTrace.Parse(Capture.Open(args[1]));
+                        foreach(var item in log.Filter(args.Length>2?args[2].ToUpperInvariant():"",
+                            args.Length>3?args[3]:"",args.Length>4?args[4]:"")) Console.WriteLine(item);
+                        break;
+                    case "test":
+                        if(args.Length<3 || args.Length>4) throw new FormatException(Usage);
+                        var device=args.Length==4?DeviceProject.Parse(ProjectFile.Load(args[3])):new DeviceProject();
+                        var plan=CheckPlan.Parse(ProjectFile.Load(args[2],262144),device.Book);
+                        var report=plan.Replay(Capture.Open(args[1]),device.Protocol);
+                        Console.Write(report.Text());
+                        return report.Passed?0:3;
                     case "series":
                         if ((args.Length != 3 && (args.Length != 5 || args[3] != "--profile")) || !args[2].EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                             throw new FormatException(Usage);

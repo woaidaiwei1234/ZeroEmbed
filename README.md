@@ -4,19 +4,29 @@
 
 从串口里一行 `24.5,300,0.83` 开始，把三条曲线画出来。遇到异常，保存收发记录，逐条回放，双击原始数据检查字节序、CRC 和寄存器位。手边没有开发板时，内置模拟设备和独立 C 节点都能跑起来。
 
-**[下载 Windows x64 便携包](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/ZeroEmbed-1.1.0-win-x64.zip)**　·　[仅下载 C99 库](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/ZeroEmbed-1.1.0-C99.zip)　·　[SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.1.0/SHA256SUMS.txt)　·　[所有版本](https://github.com/woaidaiwei1234/ZeroEmbed/releases)
+**[下载 Windows x64 便携包](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-win-x64.zip)**　·　[仅下载 C99 库](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/ZeroEmbed-1.2.0-C99.zip)　·　[SHA-256](https://github.com/woaidaiwei1234/ZeroEmbed/releases/download/v1.2.0/SHA256SUMS.txt)　·　[所有版本](https://github.com/woaidaiwei1234/ZeroEmbed/releases)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-night.png">
   <img src="docs/media/workbench.png" alt="ZeroEmbed 串口与波形，内置模拟设备输出三路实时数据">
 </picture>
 
-## 1.1 新功能
+## 1.2 新功能
+
+- **设备与协议**　按 Ctrl+9 保存连接参数和指令。配置帧头、定长或变长、字节序与校验，点字段查看原始字节。应用 [传感器配置](samples/sensor.zeprofile) 再回放 [分包示例](samples/sensor.zcap)，直接画出温度与转速。
+- **自动测试**　先用「示例记录」验证回复和寄存器，再选择在线运行。每一步都有发送前预览，出错会停止后续步骤，可导出报告。
+- **事件日志**　打开 [过温样本](samples/events.zcap)，筛选 ERROR，选择故障行即可查看附近采样，保存故障前后的原始收发。
+
+| [二进制协议](docs/media/frames.png) | [事件日志](docs/media/events.png) |
+| --- | --- |
+| ![解帧与字节定位](docs/media/frames.png) | ![过温日志和关联波形](docs/media/events.png) |
+
+## 记录与分析
 
 - **长时录制**　按 Ctrl+R 从此刻开始写盘。收发数据自动分卷，冻结画面、清空缓存或切换页面都能继续录制。回放页可以切换分卷、合并导出 CSV。
 - **波形分析**　滚轮缩放，拖动平移，双击查看全部。闪电按钮设置上升沿或下降沿单次触发。「统计」查看当前区间各通道的最小值、最大值、平均值、峰峰值和有效值。
 - **Modbus 连续读取**　按设备响应节奏轮询。点击寄存器查看趋势，可切换 Int16、UInt32、Float32 等格式和四种字节顺序。监视最近 100 帧，导出最近 120 次成功读数。
-- **Material Design 3**　八个工具页统一使用卡片、主题色和图标。右上角切换深浅色，小窗口自动折叠导航。完整解压后可离线使用，三个 DLL 需要与主程序放在一起。
+- **Material Design 3**　工具页统一使用卡片、主题色和图标。右上角切换深浅色，小窗口自动折叠导航。完整解压后可离线使用，三个 DLL 需要与主程序放在一起。
 
 ## 先试一次
 
@@ -33,6 +43,9 @@
 | 入口 | 用途 |
 | --- | --- |
 | [串口与波形](docs/media/workbench.png) | 串口 / 原始 TCP，文本与 HEX 收发，常用指令、有限次定时发送，1 到 8 路曲线、触发与区间统计、CSV 和 PNG |
+| [设备与协议](docs/media/project.png) | 保存或导入设备配置、USB 序列号辅助匹配、二进制协议和解码预览 |
+| [自动测试](docs/media/checks.png) | 在线发送前确认，离线匹配、超时与数值范围检查、报告 |
+| [事件日志](docs/media/events.png) | 模块和级别筛选、错误行定位、波形与片段导出 |
 | [捕获回放](docs/media/replay.png) | 拖入 `.zcap` 或 [波形 CSV](docs/media/fan-step.png)，逐条或变速播放，按卷查看与合并导出 |
 | [Modbus RTU](docs/media/rtu.png) | 01 到 04 单次或连续读取，总线监视、变化标记、选中行趋势和异常解析 |
 | [字节与校验](docs/media/bytes.png) | HEX、UTF-8、Base64、C 数组，九种校验，四种字节序和 float32 |
@@ -95,6 +108,8 @@ ctest --test-dir build/native -C Release --output-on-failure
 - 已做本地 TCP 联调、Cortex-M3 与 Arduino Uno 指令模拟。**尚未在实体开发板、USB 转串口或 RS-485 总线上验收。**
 
 ## 项目参考与许可
+
+设备配置、帧定义、应答匹配和日志过滤分别参考 [tio](https://github.com/tio/tio)、[QAmigo](https://github.com/QAmigo/QAmigo)、[TinyFrame](https://github.com/MightyPork/TinyFrame)、[pytest-embedded](https://github.com/espressif/pytest-embedded) 和 [EasyLogger](https://github.com/armink/EasyLogger) 的工作流程，在 ZeroEmbed 内独立实现。
 
 界面直接使用 [Material Design in XAML Toolkit 5.4.0](https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit/releases/tag/v5.4.0) 的主题、按钮、图标、卡片和消息条。随包组件的版本、署名和许可见 [第三方说明](THIRD-PARTY-NOTICES.txt)。
 

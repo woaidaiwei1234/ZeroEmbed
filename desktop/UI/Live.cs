@@ -229,7 +229,7 @@ namespace ZeroEmbed {
             if (p.Rx) {
                 rx += p.Data.Length;
                 plot.Feed(p.Ms, p.Data);
-                ProcessReply(p.Data);
+                ProcessReply(p);
             } else tx += p.Data.Length;
             string decoded = null;
             if (p.Rx) {

@@ -41,6 +41,11 @@ namespace ZeroEmbed {
             recordButton.IsEnabled = online && !finishing;
             send.IsEnabled = cycle.IsEnabled = online;
             if (!online) { StopCycle(); StopReading(); Disarm(); }
+            else if (poll != null) {
+                bus.Items.Clear();
+                SetResponse("");
+                PreviewRequest();
+            }
         }
         void Disconnect() {
             if (connection != null) {
@@ -93,7 +98,7 @@ namespace ZeroEmbed {
                 Notify(ev.Message, ev.Message != "已断开");
             } else if (wasHardware) {
                 // Events already queued before the write cannot be replies to it.
-                if (reading != null && ev.WriteToken == reading) requestWritten = true;
+                if (reading != null && ev.WriteToken == reading) RequestSent(ev.Packet.Ms);
                 Record(ev.Packet);
             }
         }
@@ -160,7 +165,7 @@ namespace ZeroEmbed {
                 AdvanceDemo(now);
                 int oldPeriod = demo.Period;
                 Record(new Packet(now, false, data));
-                if (reading != null && writeToken == reading) requestWritten = true;
+                if (reading != null && writeToken == reading) RequestSent(now);
                 byte[] response = demo.Receive(data, now);
                 if (response.Length > 0)
                     foreach (var part in new Packet(now, true, response).Chunks()) Record(part);

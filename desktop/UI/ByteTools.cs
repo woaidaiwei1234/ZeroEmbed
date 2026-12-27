@@ -160,20 +160,13 @@ namespace ZeroEmbed {
             byteOutput.Text = preview;
             copyOutput.IsEnabled = converted != null;
         }
-        uint ValueAt(int n) {
-            string permutation = n == 4 ? new[] {"0123", "3210", "2301", "1032"}[order.SelectedIndex] :
-                n == 2 && order.SelectedIndex % 2 != 0 ? "10" : "01";
-            uint value = 0;
-            for (int i = 0; i < n; ++i) value = (value << 8) | activeBytes[permutation[i] - '0'];
-            return value;
-        }
         void ShowNumbers() {
             bytesToBits.IsEnabled = activeBytes != null;
             if (activeBytes == null) { numbers.Clear(); return; }
             var display = new StringBuilder();
             foreach (int n in new[] { 1, 2, 4 }) {
                 if (n > activeBytes.Length) break;
-                uint value = ValueAt(n);
+                uint value = Bytes.Number(activeBytes, n, order.SelectedIndex);
                 display.AppendFormat(CultureInfo.InvariantCulture, "uint{0,-2}  {1,-12}  int{0,-2}  {2}\n", n * 8, value, Bits.Signed(value, n * 8));
                 if (n == 4) {
                     float f = BitConverter.ToSingle(BitConverter.GetBytes(value), 0);
@@ -186,7 +179,7 @@ namespace ZeroEmbed {
         }
         void ToBits() {
             int n = activeBytes.Length >= 4 ? 4 : activeBytes.Length >= 2 ? 2 : 1;
-            SetRegister(n * 8, ValueAt(n));
+            SetRegister(n * 8, Bytes.Number(activeBytes, n, order.SelectedIndex));
         }
     }
 }

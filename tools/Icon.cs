@@ -10,8 +10,8 @@ internal static class Icon {
         using (var image = new Bitmap(size, size, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(image))
         using (var body = new GraphicsPath())
-        using (var teal = new SolidBrush(Color.FromArgb(101,226,197)))
-        using (var trace = new Pen(Color.FromArgb(10,53,65), size < 32 ? 6 : 5))
+        using (var iris = new SolidBrush(Color.FromArgb(85,82,192)))
+        using (var trace = new Pen(Color.White, size < 32 ? 6 : 5))
         using (var output = new MemoryStream()) {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.ScaleTransform(size / 64f, size / 64f);
@@ -20,7 +20,7 @@ internal static class Icon {
             body.AddArc(34,34,28,28,0,90);
             body.AddArc(2,34,28,28,90,90);
             body.CloseFigure();
-            g.FillPath(teal, body);
+            g.FillPath(iris, body);
             trace.StartCap = trace.EndCap = LineCap.Round;
             trace.LineJoin = LineJoin.Round;
             g.DrawLines(trace, new[] { new Point(10,32), new Point(18,32), new Point(24,14),

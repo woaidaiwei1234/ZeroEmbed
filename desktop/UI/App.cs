@@ -196,6 +196,7 @@ namespace ZeroEmbed {
         void Navigate(int page) {
             if (active == page) return;
             if (active == 1) StopPlayback();
+            if (active == 2) StopPolling();
             if (active == 0 && repeat != null) { StopCycle(); Notify("已停止定时发送。"); }
             active = page;
             title.Text = Names[page];

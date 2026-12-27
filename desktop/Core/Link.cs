@@ -60,7 +60,8 @@ namespace ZeroEmbed {
         readonly SerialSettings serial;
         readonly IPEndPoint endpoint;
         volatile bool stopping, ready;
-        public volatile DiskRecording Recording;
+        volatile DiskRecording recording;
+        public DiskRecording Recording { get { return recording; } set { recording = value; } }
         int queuedBytes, queuedWrites;
         public long Elapsed { get { return clock.ElapsedMilliseconds; } }
 

@@ -80,6 +80,7 @@ namespace ZeroEmbed {
         readonly int wanted;
         int received;
         public string LastError { get; private set; }
+        public byte[] LastRejected { get; private set; }
         public RtuCollector(byte[] req) {
             Rtu.Validate(req);
             request = (byte[])req.Clone();
@@ -92,7 +93,7 @@ namespace ZeroEmbed {
             byte[] frame = new byte[length];
             for (int i = 0; i < length; i++) frame[i] = window[(start + i) & 255];
             try { Rtu.Decode(request, frame); return frame; }
-            catch (FormatException e) { LastError = e.Message; return null; }
+            catch (FormatException e) { LastError = e.Message; LastRejected = frame; return null; }
         }
         public byte[] Feed(byte[] data) {
             foreach (byte value in data) {

@@ -38,6 +38,7 @@ namespace ZeroEmbed {
         public long? Marker { get { return marker == null ? (long?)null : marker.Ms; } }
         public string[] Labels { get { return labels; } }
         public bool Locked { get; private set; }
+        public bool Miniature { get; set; }
         public bool Enabled(int channel) { return !hidden[channel]; }
         public void Toggle(int channel) {
             if (hidden[channel] || Enumerable.Range(0, labels.Length).Count(Enabled) > 1)
@@ -130,17 +131,25 @@ namespace ZeroEmbed {
 
         protected override void OnRender(DrawingContext dc) {
             double w = ActualWidth, h = ActualHeight;
-            if (w < 300 || h < 80) return;
+            if (w < 300 || h < (Miniature ? 42 : 80)) return;
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
             if (data.Length == 0) {
+                if (Miniature) {
+                    Caption(dc, "暂无有效数值", w / 2, h * .45, "#B2C0DA", 13, .5, false);
+                    return;
+                }
                 Caption(dc, "等待数值行", w / 2, h * .42, "#D6F4F4", 17, .5, false);
                 Caption(dc, "每行 1 到 8 个数值，例如  12.5,8.4,3.3  并换行", w / 2, h * .42 + 31, "#9EB7C7", 13, .5, false);
                 return;
             }
-            legend = w - (w > 930 ? 183 : 152);
+            if (Miniature && Window.Count == 1) {
+                Caption(dc, "连续读取时可查看这一行的变化趋势", w / 2, h * .43, "#B2C0DA", 13, .5, false);
+                return;
+            }
+            legend = Miniature ? w - 11 : w - (w > 930 ? 183 : 152);
             bool wideLabels = Math.Abs(High) >= 1e5 || Math.Abs(Low) >= 1e5 || High - Low < .01;
             double left = wideLabels ? 73 : 54;
-            plot = new Rect(left, 14, legend - left - 24, h - 50);
+            plot = new Rect(left, Miniature ? 6 : 14, legend - left - 24, h - (Miniature ? 35 : 50));
             DrawGrid(dc);
             if (Window.Count == 0) {
                 Caption(dc, "这段时间没有采样 · 拖动平移或双击查看全部", plot.Left + plot.Width / 2,
@@ -151,6 +160,7 @@ namespace ZeroEmbed {
             dc.PushClip(new RectangleGeometry(new Rect(plot.Left, plot.Top - 2, plot.Width + 5, plot.Height + 4)));
             for (int c = 0; c < labels.Length; ++c) if (!hidden[c]) DrawTrace(dc, c, hot);
             dc.Pop();
+            if (Miniature) return;
             DrawLegend(dc, hot);
             if (marker != null && marker.Ms >= start && marker.Ms <= end) {
                 double x = X(marker.Ms);
@@ -176,6 +186,7 @@ namespace ZeroEmbed {
             int columns = Window.Manual ? (plot.Width > 900 ? 8 : 5)
                 : seconds % 5 == 0 ? (plot.Width > 850 && seconds >= 10 ? 10 : 5) : 4;
             columns = (int)Math.Min(end - start, columns);
+            if (Miniature) columns = Math.Min(3, columns);
             for (int i = 0; i <= columns * 2; ++i) {
                 double x = Math.Round(plot.Left + plot.Width * i / (columns * 2)) + .5;
                 dc.DrawLine(i % 2 == 0 ? main : sub, new Point(x, plot.Top), new Point(x, plot.Bottom));
@@ -188,7 +199,8 @@ namespace ZeroEmbed {
             for (int i = 0; i <= divisions * 2; i++) {
                 double y = Math.Round(plot.Top + i * plot.Height / (2 * divisions)) + .5;
                 dc.DrawLine(i % 2 == 0 ? main : sub, new Point(plot.Left, y), new Point(plot.Right, y));
-                if (i % 2 == 0 && (plot.Height / divisions > 17 || i % 4 == 0)) {
+                if (i % 2 == 0 && (plot.Height / divisions > 17 || (plot.Height / divisions > 8.5 && i % 4 == 0)
+                    || (plot.Height / divisions <= 8.5 && (i == 0 || (plot.Height > 20 && i == divisions * 2))))) {
                     double v = High - (High - Low) * i / (2 * divisions);
                     if (Math.Abs(v) < Math.Abs(High - Low) * 1e-8) v = 0;
                     Caption(dc, Num(v), plot.Left - 10, y, "#9AB3C3", 12, 1);

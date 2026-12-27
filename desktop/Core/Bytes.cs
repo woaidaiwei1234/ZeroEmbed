@@ -11,6 +11,18 @@ namespace ZeroEmbed {
         public static string Utf8(byte[] bytes) { return Strict.GetString(bytes); }
         public static string Hex(byte[] data) { return BitConverter.ToString(data).Replace('-', ' '); }
 
+        // UI order: ABCD, DCBA, CDAB, BADC. Byte Tools and Modbus use the
+        // same ordering, independent of the host processor's endianness.
+        public static uint Number(byte[] bytes, int width, int order) {
+            if (bytes.Length < width || (width != 1 && width != 2 && width != 4) || order < 0 || order > 3)
+                throw new ArgumentException("请选择有效的字节数和顺序。");
+            if (width == 1) return bytes[0];
+            int mask = width == 2 ? order & 1 : (order == 1 ? 3 : order == 3 ? 1 : order);
+            uint value = 0;
+            for (int i = 0; i < width; ++i) value = (value << 8) | bytes[i ^ mask];
+            return value;
+        }
+
         static int Digit(char c) {
             if (c >= '0' && c <= '9') return c - '0';
             if (c >= 'a' && c <= 'f') return c - 'a' + 10;

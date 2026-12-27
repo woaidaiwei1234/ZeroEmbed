@@ -2,9 +2,103 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using System.IO;
+using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 namespace ZeroEmbed.Tests {
     static partial class Tests {
+        static void TestUiRtuPolling() {
+            OnBench(delegate {
+                Click("Nav2");
+                var start = Get<Button>("PollAuto");
+                var interval = Get<TextBox>("PollInterval");
+                interval.Text = "99";
+                Check(!start.IsEnabled);
+                interval.Text = "100";
+                Click("PollAuto");
+                Check(!Get<Button>("Poll").IsEnabled && !interval.IsEnabled);
+                var bus = Get<ListBox>("Bus");
+                var chart = Get<Scope>("Trend");
+                Await(() => bus.Items.Count >= 10 && chart.Window.Count >= 5);
+                var list = Get<ListBox>("Registers");
+                Eq("40", ((RegisterRow)list.Items[3]).Previous);
+                list.SelectedIndex = 3;
+                Await(() => chart.Window.Stats[0].Min == 40 && chart.Window.Count >= 6);
+                Eq(3, list.SelectedIndex);
+                list.SelectedIndex = 0;
+                Shot("polling");
+                Click("PollAuto");
+                int n = bus.Items.Count;
+                Check(n >= 12 && (n & 1) == 0);
+                Check(interval.IsEnabled && Get<Button>("Poll").IsEnabled);
+                Thread.Sleep(180);
+                Flush();
+                Eq(n, bus.Items.Count);
+                Get<ComboBox>("RegType").SelectedIndex = 4;
+                Eq(3, list.Items.Count);
+                Eq("未配对", ((RegisterRow)list.Items[2]).Value);
+                Get<ComboBox>("RegOrder").SelectedIndex = 2;
+                Eq(n, bus.Items.Count);
+                Click("PollAuto");
+                Click("Nav0");
+                Click("Nav2");
+                Check(interval.IsEnabled);
+                Click("PollAuto");
+                Click("Disconnect");
+                Check(interval.IsEnabled && !start.IsEnabled);
+            });
+        }
+        static void TestUiRtuWaitsForReplyAndStopsOnError() {
+            OnBench(delegate {
+                var server = new TcpListener(IPAddress.Loopback, 0);
+                server.Start();
+                try {
+                    Dialog("Connect", d => {
+                        Find<ComboBox>(d, "Mode").SelectedIndex = 1;
+                        d.UpdateLayout();
+                        Find<TextBox>(d, "Port").Text = ((IPEndPoint)server.LocalEndpoint).Port.ToString();
+                        ClickDialog(d);
+                    });
+                    Await(() => Get<TextBlock>("Source").Text.Contains("127.0.0.1"));
+                    using (var peer = server.AcceptTcpClient()) {
+                        peer.ReceiveTimeout = 2000;
+                        var stream = peer.GetStream();
+                        var reader = new BinaryReader(stream);
+                        Click("Nav2");
+                        var interval = Get<TextBox>("PollInterval");
+                        interval.Text = "100";
+                        Check(!stream.DataAvailable, "a read started without confirmation");
+                        Click("PollAuto");
+                        Await(() => stream.DataAvailable);
+                        Eq("01 03 00 00 00 05 85 C9", Bytes.Hex(reader.ReadBytes(8)));
+                        Thread.Sleep(250);
+                        Flush();
+                        Thread.Sleep(70);
+                        Check(!stream.DataAvailable, "overlapping polls");
+                        byte[] reply = Bytes.ParseHex("01 03 0A 00 45 00 23 00 10 00 28 00 01 B8 EC");
+                        stream.Write(reply, 0, reply.Length);
+                        Await(() => stream.DataAvailable);
+                        Eq(8, reader.ReadBytes(8).Length);
+                        var error = Bytes.ParseHex("01 83 02 C0 F1");
+                        stream.Write(error, 0, error.Length);
+                        Await(() => interval.IsEnabled);
+                        Check(Get<TextBlock>("RtuStatus").Text.Contains("02"));
+                        Eq(0, Get<ListBox>("Registers").Items.Count);
+                        Click("PollAuto");
+                        Await(() => stream.DataAvailable);
+                        Eq(8, reader.ReadBytes(8).Length);
+                        reply[reply.Length - 1] ^= 1;
+                        stream.Write(reply, 0, reply.Length);
+                        Await(() => interval.IsEnabled);
+                        Check(Get<TextBlock>("RtuStatus").Text.Contains("CRC"));
+                        Check(!stream.DataAvailable, "automatic retry on timeout");
+                        var bus = Get<ListBox>("Bus");
+                        Check(bus.Items.Cast<object>().Any(i => i.ToString().Contains("B8 ED")));
+                    }
+                } finally { server.Stop(); }
+            });
+        }
         static void TestUiBackloggedRtu() {
             OnBench(delegate {
                 var server = new TcpListener(IPAddress.Loopback, 0);
@@ -48,6 +142,10 @@ namespace ZeroEmbed.Tests {
                 Check(list.Items[3].ToString().Contains("40"));
                 Check(Get<TextBlock>("RtuStatus").Text.Contains("CRC"));
                 Shot("rtu");
+                var cell = Find<TextBlock>(list.ItemContainerGenerator.ContainerFromIndex(0), "value");
+                Check(cell != null && cell.TranslatePoint(new Point(), list).X >= list.ActualWidth * .38,
+                    "Current value is not aligned with its column heading");
+                Check(Get<TextBox>("Request").GetRectFromCharacterIndex(0).X >= 8, "Request frame has no padding");
                 var input = Get<TextBox>("Response");
                 input.Text = "01 03 04 3F 80 00 00 F7 CE";
                 var count = Get<TextBox>("Quantity");
@@ -59,6 +157,10 @@ namespace ZeroEmbed.Tests {
                 Click("Decode");
                 Eq(2, list.Items.Count);
                 Check(list.Items[0].ToString().Contains("16256"));
+                Get<ComboBox>("RegType").SelectedIndex = 4;
+                Eq("1", ((RegisterRow)list.Items[0]).Value);
+                Eq(1, list.Items.Count);
+                Get<ComboBox>("RegType").SelectedIndex = 0;
                 input.Text = "01 83 02 C0 F1";
                 Click("Decode");
                 Eq(0, list.Items.Count);
